@@ -23,12 +23,24 @@ spec:
         releaseName: REPLACE_COMPONENT_NAME
         valueFiles:
           - $values/platform/REPLACE_COMPONENT_NAME/values.yaml
-    - repoURL: REPLACE_GIT_REPOSITORY_URL
+    - repoURL: https://github.com/wowkfccc/gitops-kubernetes-platform.git
       targetRevision: main
       ref: values
+    - repoURL: https://github.com/wowkfccc/gitops-kubernetes-platform.git
+      targetRevision: main
+      path: platform/REPLACE_COMPONENT_NAME/extra
   destination:
     server: https://kubernetes.default.svc
     namespace: REPLACE_COMPONENT_NAMESPACE
-  # Add the chosen syncPolicy and namespace creation mechanism explicitly.
-  # For extra manifests, add a third Git source with path:
-  # platform/REPLACE_COMPONENT_NAME/extra
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+  # extra/ must contain a kustomization.yaml with namespace.yaml. Drop the third
+  # source only when installing into K3s-owned kube-system.

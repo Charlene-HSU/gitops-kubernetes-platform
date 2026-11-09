@@ -2,7 +2,8 @@
 
 Use one Markdown record per component/change or maintenance window, named
 `YYYY-MM-DD-<component>.md`. The current preparation result is recorded in
-[2026-11-09-repository.md](2026-11-09-repository.md).
+[2026-11-09-repository.md](2026-11-09-repository.md) (initial preparation) and
+[2026-11-09-platform.md](2026-11-09-platform.md) (platform definitions).
 
 Copy this structure for an actual deployment verification:
 

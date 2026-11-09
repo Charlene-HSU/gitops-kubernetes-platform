@@ -1,5 +1,5 @@
-# Merge these data entries into the chosen Argo CD installation source.
-# This is a configuration fragment, not a complete replacement ConfigMap.
+# Strategic-merge patch applied to the upstream argocd-cm by kustomization.yaml.
+# Other upstream entries are preserved.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -7,6 +7,8 @@ metadata:
   namespace: argocd
 data:
   application.resourceTrackingMethod: annotation
+  # Child Application health, required for cross-Application sync waves.
+  # An unsynced child is reported as Progressing so the root waits for it.
   resource.customizations.health.argoproj.io_Application: |
     hs = {}
     hs.status = "Progressing"
@@ -21,8 +23,8 @@ data:
       if obj.status.sync == nil or obj.status.sync.status ~= "Synced" then
         if hs.status == "Healthy" then
           hs.status = "Progressing"
+          hs.message = "Waiting for child Application sync"
         end
-        hs.message = "Waiting for child Application sync"
       end
     end
     return hs

@@ -10,8 +10,9 @@ that may contain them. Sanitize application logs before sharing them.
 | Symptom | Read-only checks | What the result tells you |
 | --- | --- | --- |
 | API unreachable | On host: `systemctl status k3s --no-pager`; network path and intended context | Host/service/API issue before GitOps troubleshooting |
-| Application not syncing | Application conditions, source/revision, repository connectivity and chosen sync policy | Distinguishes render/auth failures from intentionally manual sync |
-| Root stuck on a wave | Child sync/health, child policy, Application health configuration and prerequisite Events | A manual child needs an authorized sync; a root wave does not sync it automatically |
+| Application not syncing | Application conditions, source/revision, repository connectivity, retry status | Distinguishes render/auth failures from CRD ordering or retry exhaustion |
+| Application `OutOfSync` after a removal | Resources marked as requiring pruning | Expected: prune is disabled; delete through an approved step |
+| Root stuck on a wave | Child sync/health, Application health configuration in `argocd-cm` and prerequisite Events | A degraded or unsynced wave `-1` child blocks later waves |
 | ImagePullBackOff | Pod Events, image spelling/digest/architecture, registry reachability and host credential update status | Pull/auth/network errors; cached images can hide bad credentials |
 | CrashLoopBackOff | Previous/current container logs, termination reason, probes, resource use and configuration references | Startup/configuration, OOM or incorrect liveness contract |
 | Service has no endpoints | Pod readiness and `app.kubernetes.io/name` selector equality | Selector mismatch or unready workload |

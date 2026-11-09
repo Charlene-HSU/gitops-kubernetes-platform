@@ -1,4 +1,3 @@
-# Use only if explicit Namespace manifests are selected.
 apiVersion: v1
 kind: Namespace
 metadata:

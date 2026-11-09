@@ -27,7 +27,7 @@ are currently unknown and their deployments remain pending.
 ## Prepare and review
 
 1. Start from [templates](templates/README.md); retain only applicable resources.
-   Confirm the namespace creation decision and assign it exactly one owner.
+   Keep `namespace.yaml` (wave `-1`); this Application is its only owner.
 2. Use digest-pinned images where possible. New private registries need a
    separately approved host `registries.yaml` update and K3s restart.
 3. Put normal settings in a ConfigMap generator. Put real sealed output in
@@ -36,8 +36,9 @@ are currently unknown and their deployments remain pending.
    port. Avoid creating public routes for an outbound-only worker.
 5. Render and schema-validate the service before adding its Application. Review
    generated names, namespace, ports, security context, probes and resource size.
-6. Register `applications/app-<name>.yaml`, wave `1`, with finalizer and explicitly
-   chosen sync policy. Complete rendering/schema validation again.
+6. Register `applications/app-<name>.yaml`, wave `1`, with the finalizer and the
+   standard sync policy (automated, `selfHeal`, no `prune`). Run rendering/schema
+   validation again.
 
 ## Verify after an authorized sync
 

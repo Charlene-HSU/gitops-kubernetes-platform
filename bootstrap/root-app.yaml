@@ -1,4 +1,7 @@
-# Template only. Choose sync policy and Git source before creating root-app.yaml.
+# Root of the app-of-apps tree. Applied once by the operator after Argo CD is
+# installed and has read-only access to the repository:
+#   kubectl apply -f bootstrap/root-app.yaml
+# No cascading finalizer: deleting the root must never delete platform or services.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -11,7 +14,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: REPLACE_GIT_REPOSITORY_URL
+    repoURL: https://github.com/wowkfccc/gitops-kubernetes-platform.git
     targetRevision: main
     path: applications
     directory:
@@ -20,4 +23,7 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
-  # Add the explicitly chosen syncPolicy here before activation.
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false

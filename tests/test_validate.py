@@ -75,10 +75,30 @@ class ValidationTests(unittest.TestCase):
                 v.command(['helm', 'template'], Path('.'))
             self.assertNotIn('DO_NOT_ECHO', str(caught.exception))
 
+    def test_sync_policy_and_namespace_decisions_are_enforced(self):
+        def app(policy):
+            return {'metadata': {'name': 'demo'}, 'spec': {
+                'source': {'repoURL': 'https://git.invalid/platform.git', 'targetRevision': 'main', 'path': 'x'},
+                'destination': {'server': 'https://kubernetes.default.svc', 'namespace': 'demo'},
+                'syncPolicy': policy}}
+        bad = [
+            None,
+            {'automated': {'prune': False}},
+            {'automated': {'selfHeal': True}},
+            {'automated': {'selfHeal': True, 'prune': True}},
+            {'automated': {'selfHeal': True, 'prune': False}, 'syncOptions': ['CreateNamespace=true']},
+        ]
+        for policy in bad:
+            with self.subTest(policy=policy):
+                with self.assertRaises(v.Invalid):
+                    v.check_application(app(policy), 'bootstrap/root-app.yaml')
+        v.check_application(app({'automated': {'selfHeal': True, 'prune': False}}), 'bootstrap/root-app.yaml')
+
     def test_child_requires_finalizer_and_service_wave(self):
         app = {'kind': 'Application', 'metadata': {'name': 'demo'}, 'spec': {
             'source': {'repoURL': 'https://git.invalid/platform.git', 'targetRevision': 'main', 'path': 'apps/demo'},
-            'destination': {'server': 'https://kubernetes.default.svc', 'namespace': 'demo'}}}
+            'destination': {'server': 'https://kubernetes.default.svc', 'namespace': 'demo'},
+            'syncPolicy': {'automated': {'selfHeal': True, 'prune': False}}}}
         with self.assertRaisesRegex(v.Invalid, 'finalizer'):
             v.check_application(app, 'applications/app-demo.yaml')
         app['metadata']['finalizers'] = ['resources-finalizer.argocd.argoproj.io']
@@ -92,7 +112,8 @@ class ValidationTests(unittest.TestCase):
         app = {'metadata': {'name': 'demo'}, 'spec': {
             'sources': [{'repoURL': 'https://charts.invalid', 'chart': 'demo', 'targetRevision': '1.*'},
                         {'repoURL': 'https://git.invalid/platform.git', 'targetRevision': 'main', 'ref': 'values'}],
-            'destination': {'server': 'https://kubernetes.default.svc', 'namespace': 'demo'}}}
+            'destination': {'server': 'https://kubernetes.default.svc', 'namespace': 'demo'},
+            'syncPolicy': {'automated': {'selfHeal': True, 'prune': False}}}}
         with self.assertRaisesRegex(v.Invalid, 'exact version'):
             v.check_application(app, 'bootstrap/root-app.yaml')
 

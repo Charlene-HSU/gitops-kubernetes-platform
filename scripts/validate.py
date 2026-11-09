@@ -103,6 +103,17 @@ def check_application(doc, relative):
     sources = spec.get('sources') or [spec.get('source', {})]
     if not isinstance(sources, list) or not all(isinstance(source, dict) for source in sources):
         raise Invalid('Application sources must be mappings')
+    sync_policy = spec.get('syncPolicy') or {}
+    if not isinstance(sync_policy, dict):
+        raise Invalid('Application syncPolicy must be a mapping')
+    if 'CreateNamespace=true' in (sync_policy.get('syncOptions') or []):
+        raise Invalid('namespaces are created by namespace.yaml manifests, not CreateNamespace=true')
+    # Decided policy: automated sync with selfHeal; prune stays disabled.
+    automated = sync_policy.get('automated')
+    if not isinstance(automated, dict) or automated.get('selfHeal') is not True:
+        raise Invalid('Application requires syncPolicy.automated.selfHeal: true')
+    if automated.get('prune') is not False:
+        raise Invalid('Application requires syncPolicy.automated.prune: false')
     child = relative.startswith('applications/')
     if child:
         metadata = doc.get('metadata', {})

@@ -1,45 +1,45 @@
 # Host and GitOps bootstrap
 
-Status: preparation files exist; **nothing has been installed or applied by this
+Status: bootstrap sources are complete; **nothing has been installed or applied by this
 repository work**. Read [AGENTS.md](../AGENTS.md) first. Commands that change the
 Arch host or cluster require approval before an agent executes them. Run this
 procedure on the dedicated Arch host, not on the development Mac.
 
-## Inputs and blockers
+## Inputs needed before starting
 
-Record these outside credential-bearing files before starting:
+Record these outside credential-bearing files:
 
 - Host architecture, CPU/RAM/disk capacity, stable LAN address and maintenance window.
 - Firewall implementation, allowed LAN ranges and ownership of ports 80/443.
-- Git repository URL and a read-only Git credential managed outside Git.
-- Exact Argo CD release and installation method; whether it self-manages later.
-- Root and child sync policies, including deletion/prune behavior.
-- Namespace creation approach and Sealed Secrets controller namespace.
-- For each component: exact chart version and compatible client versions.
+- A read-only credential for `https://github.com/wowkfccc/gitops-kubernetes-platform.git`
+  (deploy key or fine-grained token), managed outside Git.
 
-See [decision options](../docs/decisions.md). Do not activate `.example` files or
-invent choices to get past these blockers.
+Decided: app-of-apps entry point; automated sync with `selfHeal` and no `prune`
+for root and children; explicit `Namespace` manifests; Sealed Secrets in
+`kube-system`. Still open: Argo CD self-management (this procedure installs it
+manually), plus the items in [AGENTS.md](../AGENTS.md#open-decisions).
 
 ## Version inventory
 
-| Component/tool | Version | Verification/status |
+| Component/tool | Version | Status |
 | --- | --- | --- |
-| K3s | `v1.34.12+k3s1` | Pinned in `k3s/VERSION`; confirmed in official release notes; host compatibility and startup not tested |
-| Kubernetes schema target | `1.34.12` | Derived from K3s version by validation script |
-| Traefik chart | `41.4.0` preparation baseline | Values keys checked upstream; no Application pin or local render yet |
-| Argo CD server and CLI | Pending | Select an exact release before installation; record server/CLI versions together |
-| kubectl | Not installed in this development environment | Select an exact compatible client version before deployment checks |
-| Helm | Not installed | Record exact version before chart rendering |
-| Sealed Secrets chart/controller and kubeseal | Pending / not installed | Choose namespace and pin compatible releases together |
-| yamllint | Not installed | Full validation is blocked until an exact version is recorded |
-| kubeconform | Not installed | Full validation is blocked until an exact version is recorded |
-| Python | Existing Python 3; script requires 3.9+ | Development validation only |
-| PyYAML | `6.0.3` | Available locally; pinned in `requirements-dev.txt` |
+| K3s | `v1.35.9+k3s1` | Pinned in `k3s/VERSION`; release confirmed on GitHub; not host-tested |
+| Kubernetes schema target | `1.35.9` | Derived from the K3s version by the validation script |
+| Argo CD | `v3.5.6` | Pinned in `argocd/kustomization.yaml`; not installed |
+| Traefik chart | `41.4.0` (Traefik `v3.7.12`) | Pinned in `applications/platform-traefik.yaml`; values keys checked upstream; not rendered locally |
+| Sealed Secrets chart | `2.20.0` (controller `0.40.0`) | Pinned in `applications/platform-sealed-secrets.yaml`; values keys checked upstream; not rendered locally |
+| argocd CLI | `v3.5.6` | Match the server; not installed on the development machine |
+| kubeseal | `v0.40.0` | Match the controller; not installed |
+| kubectl | `v1.35.x` | Within one minor of the cluster; not installed on the development machine |
+| Helm | Any current v3 release | Only for local `helm template`; record the exact version when installed |
+| yamllint | `1.37.1` | Pinned in `requirements-dev.txt`; not installed |
+| kubeconform | `v0.7.0` | Not installed |
+| Python / PyYAML | 3.9+ / `6.0.3` | Available locally; pinned in `requirements-dev.txt` |
 
-The K3s pin is a confirmed baseline, not a claim to be the latest release. Review
-support status, security advisories and release notes before the first install.
-Changing it requires rerendering/schema checks against the new Kubernetes version.
-No tools are installed automatically. Installing packages requires approval.
+Re-check every pin against its upstream releases page for support and security
+status before the first install. Changing the K3s version requires re-running the
+render/schema checks against the new Kubernetes version. No tools are installed
+automatically; installing packages requires approval.
 
 ## 1. Prepare the host
 
@@ -99,55 +99,72 @@ host: compare node identity with the intended machine. Schedule an approved
 reboot, then repeat the checks to confirm startup at boot. Record evidence in
 [verification records](../docs/verification/README.md).
 
-## 3. Prepare Argo CD (blocked on release/method and policy decisions)
 
-1. Select and record an exact release and the bootstrap installation method.
-   Fetch the release-specific upstream manifest/chart; never install a floating
-   `stable`, `latest` or `main` URL as the version source.
-2. Decide namespace creation, then install manually after approval. Initial
-   bootstrap is the documented exception to Git reconciliation; do not take over
-   resources later owned by Argo CD through direct edits.
-3. Merge the data fragment in `argocd/argocd-cm.yaml.example` into the chosen
-   installation source. Preserve other ConfigMap entries. It sets annotation
-   tracking and child Application health assessment, keeping an unsynced child
-   from being counted as healthy. Review it against the selected Argo CD release.
-4. Configure read-only Git access through a private operator procedure. No
-   repository credentials or initial admin password belong in Git or logs.
-5. Until an ingress policy is approved, access the API/UI with a localhost-bound
-   port-forward after confirming context:
+## 3. Install Argo CD (manual bootstrap)
+
+`argocd/kustomization.yaml` pins the upstream `v3.5.6` install manifest, creates
+the `argocd` namespace and patches `argocd-cm` with annotation tracking and the
+child Application health check. Argo CD does not manage this installation; to
+upgrade, change the tag there and re-apply in an approved window.
+
+After approval, from a machine with the target kubeconfig:
 
 ```sh
 kubectl config current-context
+kubectl apply --server-side --force-conflicts -k bootstrap/argocd
+kubectl -n argocd rollout status deploy/argocd-server
+```
+
+Server-side apply is required because the Argo CD CRDs exceed the client-side
+annotation size limit.
+
+Configure read-only access to the private repository through a private operator
+procedure (`argocd repo add` with a deploy key, or a declarative repository
+Secret created outside Git). Repository credentials and the initial admin
+password never belong in Git or logs.
+
+Until an ingress policy is approved, reach the API/UI through a localhost-bound
+port-forward:
+
+```sh
 kubectl -n argocd port-forward --address 127.0.0.1 svc/argocd-server 8080:443
 ```
 
-Open `https://localhost:8080` locally. Any initial password retrieval remains a
+Open `https://localhost:8080` locally. Retrieving the initial password is a
 human-only credential-handling step and is intentionally omitted.
 
-## 4. Activate app-of-apps (blocked on sync policies)
+## 4. Activate app-of-apps
 
-1. Copy `root-app.yaml.example` to `root-app.yaml`, set the actual Git URL and the
-   chosen sync policy. Root is the manually created entry point. Review whether
-   it should carry a cascading finalizer; none is assumed by the template.
-2. Create child Applications using the reviewed templates. Set exact chart
-   versions, destination namespaces and policies. Confirm a single owner for
-   every namespace and shared resource.
-3. The root directory source includes only `*.yaml`, non-recursively. Keep child
-   Applications directly under `applications/`; never put templates there.
-4. Run the validation workflow and review the diff before an authorized commit
-   or push. Have the operator apply the completed root once, after approval.
-5. Sync prerequisites (wave `-1`) before services (wave `1`). A root sync does not
-   itself cause a manually synced child to deploy. If child automated sync is
-   not chosen, manually sync the prerequisite children first, verify them, then
-   proceed to dependents. Do not expect waves to resolve missing sync policy.
-6. Verify child revision, sync/health and actual behavior; prove rollback with a
-   small service change and `git revert` after commits/pushes are authorized.
+1. Run `python3 scripts/validate.py --render` and review the diff. Push to `main`
+   only after it passes.
+2. After approval, apply the root once:
 
-No mutation commands for incomplete Applications are supplied here. First
-installation must be reviewed with the chosen policies and exact versions.
+   ```sh
+   kubectl apply -f bootstrap/root-app.yaml
+   ```
+
+3. The root (automated, `selfHeal`, no `prune`) creates the wave `-1` children
+   `traefik` and `sealed-secrets`, and waits for them to be `Synced` and
+   `Healthy` before any wave `1` service Application.
+4. Verify with read-only checks:
+
+   ```sh
+   argocd app list
+   kubectl -n traefik get svc traefik     # EXTERNAL-IP is the host address
+   kubectl get ingressclass               # traefik is the default class
+   kubectl -n kube-system get deploy sealed-secrets-controller
+   kubectl -n kube-system get helmcharts  # no packaged traefik chart
+   ```
+
+5. Record evidence in a [verification record](../docs/verification/README.md).
+   Prove rollback later with a small service change and `git revert`.
+
+Removing a child file from `applications/` does not delete that Application,
+because the root does not prune. Decommissioning is a separate approved step.
 
 References: [K3s configuration](https://docs.k3s.io/installation/configuration),
 [K3s installer options](https://docs.k3s.io/reference/env-variables),
-[K3s release baseline](https://docs.k3s.io/release-notes/v1.34.X),
+[K3s v1.35 release notes](https://docs.k3s.io/release-notes/v1.35.X),
+[Argo CD installation](https://argo-cd.readthedocs.io/en/stable/operator-manual/installation/),
 [Argo CD health](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/),
 [Argo CD multiple sources](https://argo-cd.readthedocs.io/en/stable/user-guide/multiple_sources/).

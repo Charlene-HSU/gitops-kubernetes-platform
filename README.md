@@ -2,7 +2,7 @@
 
 - 姓名：許紀帆
 - 學號：415570494
-- 目前進度：專案初始化，建立實作規範與驗收依據。
+- 目前進度：平台層（Argo CD、Traefik、Sealed Secrets）已在 Git 中定義完成，等待主機安裝與驗收。
 
 ## 專案目標
 
@@ -12,7 +12,7 @@
 
 ## 目前狀態
 
-目前已有專案規範、里程碑驗收條件與主機維護文件。已補齊 K3s 固定版本與主機範本、Argo CD 設定與 Application 範本、服務範本、Traefik values、離線驗證程式與操作文件。尚未註冊任何可同步的 Application，未安裝或驗證叢集。詳見 [本次準備與檢查紀錄](docs/verification/2026-11-09-repository.md)。
+平台層已在 Git 中定義完成：K3s `v1.35.9+k3s1` 主機範本、Argo CD `v3.5.6` bootstrap 來源（`bootstrap/argocd/`）、根 Application（`bootstrap/root-app.yaml`），以及 Traefik 與 Sealed Secrets 兩個子 Application。尚未在主機上安裝或驗證，也還沒有註冊任何服務。詳見 [平台定義檢查紀錄](docs/verification/2026-11-09-platform.md)。
 
 以下架構與目錄描述實作方向，不代表元件已安裝。是否完成以實際驗收紀錄為準；相關選項依 [AGENTS.md 的未決策事項](AGENTS.md#open-decisions) 決定。
 
@@ -64,10 +64,11 @@ LAN 用戶端 ──→ 主機 80 / 443 ──→ ServiceLB ──→ Traefik �
 | [CLAUDE.md](CLAUDE.md) | 引用共用代理規範 | 已建立 |
 | [docs/definition-of-done.md](docs/definition-of-done.md) | 里程碑驗收標準 | 已建立 |
 | [docs/host-maintenance.md](docs/host-maintenance.md) | 主機更新、備份與復原原則 | 已建立；操作細節隨實作補齊 |
-| [bootstrap/](bootstrap/README.md) | 主機與工具版本、安裝程序及 Argo CD 設定／根 Application 範本 | 準備完成；正式安裝與根 Application 待決策 |
+| [bootstrap/](bootstrap/README.md) | 主機與工具版本、安裝程序、Argo CD 安裝來源與根 Application | 已完成；待主機安裝 |
 | `bootstrap/k3s/` | 固定版本 `VERSION`、無憑證的 K3s 與 registry 範本 | 已建立；主機驗證待執行 |
-| [applications/](applications/README.md) | 每個元件或服務的子 Application | 已建立導覽；尚未註冊元件 |
-| [platform/traefik/](platform/traefik/README.md) | Traefik Helm values 與部署前提 | 已準備；未渲染或安裝 |
+| [applications/](applications/README.md) | 每個元件或服務的子 Application | 已註冊 Traefik、Sealed Secrets |
+| [platform/traefik/](platform/traefik/README.md) | Traefik Helm values 與 namespace | 已完成；未渲染或安裝 |
+| [platform/sealed-secrets/](platform/sealed-secrets/README.md) | Sealed Secrets Helm values | 已完成；未渲染或安裝 |
 | [apps/](apps/README.md) | 個別服務部署設定 | 已建立導覽；服務契約待提供 |
 | [docs/templates/](docs/templates/README.md) | 不會自動部署的服務與 Application 範本 | 已建立 |
 | [scripts/](scripts/README.md) | 本機結構檢查與渲染／schema 驗證入口 | 已建立並附回歸測試 |
@@ -83,7 +84,7 @@ LAN 用戶端 ──→ 主機 80 / 443 ──→ ServiceLB ──→ Traefik �
 5. 檢查差異與刪除影響，再依 Conventional Commits 提交。推送 `main` 可能觸發部署，推送前必須完成受影響路徑的渲染檢查。
 6. 同步後確認 Application 的 Git revision、`Synced`、`Healthy` 與服務行為。回復部署使用 `git revert`，並重新驗證同步與服務結果。
 
-代理不得自行 commit 或 push。各 Application 的自動同步、`selfHeal` 與 `prune` 策略仍待決定，不能假設所有 Application 都會自動套用變更。
+代理不得自行 commit 或 push。所有 Application 採自動同步並啟用 `selfHeal`，但不啟用 `prune`：推送 `main` 會自動部署，從 Git 移除的資源則需另外經同意後手動刪除。
 
 ### 離線檢查
 
@@ -111,6 +112,13 @@ python3 scripts/validate.py --render
 
 ## 下一步
 
-下一步是完成 [部署前決策](docs/decisions.md)，再依 [bootstrap 程序](bootstrap/README.md) 啟用已準備的設定。先確認主機條件與版本，再選定 Argo CD 自我管理、各 Application 同步策略、namespace 建立方式與 Sealed Secrets namespace。外部存取、registry、CI、監控與掃描政策在各自實作前決定；完整清單以 [AGENTS.md](AGENTS.md#open-decisions) 為準。
+下一步：
+
+1. 在開發機安裝 yamllint、kubectl、Helm、kubeconform，執行 `python3 scripts/validate.py --render` 完成離線渲染與 schema 驗證。
+2. 設定 Git remote 並推送到 `https://github.com/wowkfccc/gitops-kubernetes-platform.git`。
+3. 依 [bootstrap 程序](bootstrap/README.md) 在 Arch 主機安裝 K3s 與 Argo CD，設定唯讀 Git 憑證，套用根 Application。
+4. 提供個人網頁、Discord Bot、MCP Server 的部署契約（映像檔、埠、健康檢查、設定與 Secret 名稱），再逐一上線。
+
+外部存取、registry 位置、CI、監控與掃描政策在各自實作前決定；完整清單以 [AGENTS.md](AGENTS.md#open-decisions) 為準。
 
 完整操作文件見 [文件索引](docs/README.md)。`.example` 檔案含待填資訊，不能直接註冊或部署。

@@ -1,5 +1,5 @@
-# Prepared against upstream chart v41.4.0; no Application is registered yet.
-# Re-render with the exact chart revision selected for deployment.
+# Values for upstream chart traefik 41.4.0 (pinned in applications/platform-traefik.yaml).
+# Keys checked against https://github.com/traefik/traefik-helm-chart/blob/v41.4.0/traefik/values.yaml
 deployment:
   replicas: 1
 ingressClass:
@@ -7,7 +7,9 @@ ingressClass:
   isDefaultClass: true
   name: traefik
 service:
-  type: LoadBalancer
+  # Exposed on host ports 80/443 through K3s ServiceLB.
+  spec:
+    type: LoadBalancer
 providers:
   kubernetesIngress:
     enabled: true
@@ -15,4 +17,5 @@ providers:
       enabled: true
 ingressRoute:
   dashboard:
+    # Management interface access is an open decision.
     enabled: false

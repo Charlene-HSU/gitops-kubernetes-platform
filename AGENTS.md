@@ -4,7 +4,7 @@ Guidance for developers and AI coding agents working in this repository. This pr
 
 > Status: the project is in its initial phase. The layout and procedures below describe the target architecture. Add files and operational steps as each milestone lands.
 
-Preparation files now exist under `bootstrap/`, `docs/templates/`, and `platform/traefik/`, with local validation under `scripts/` and `tests/`. There are no active Applications or service deployments yet. Files ending in `.example` are non-deployable templates and must never be included in an Application source before all inputs and relevant open decisions are resolved. See [bootstrap/README.md](bootstrap/README.md) for the version inventory and [docs/README.md](docs/README.md) for runbooks.
+The platform layer is defined in Git: the Argo CD bootstrap source (`bootstrap/argocd/`), the root Application (`bootstrap/root-app.yaml`), and child Applications for Traefik and Sealed Secrets (`applications/`). Nothing has been installed on the host yet, and no service is registered under `apps/`. Files ending in `.example` are non-deployable templates and must never be included in an Application source. See [bootstrap/README.md](bootstrap/README.md) for the version inventory and [docs/README.md](docs/README.md) for runbooks.
 
 ## Agent rules
 
@@ -62,7 +62,16 @@ Pin every version explicitly. Do not use version ranges, `latest`, or floating t
 - **Images**: use a digest or an immutable tag.
 - **Client tools**: record the versions of `kubectl`, `helm`, `kubeseal`, and `argocd` in `bootstrap/README.md`. Keep `kubeseal` compatible with the deployed Sealed Secrets controller.
 
-The initial K3s preparation baseline is `v1.34.12+k3s1` (Kubernetes `1.34.12`), confirmed in upstream release notes but not installed or host-tested. Traefik values are prepared against chart `41.4.0`; its eventual Application must pin the chosen chart version and be rendered before activation. These baselines do not imply that they are the latest releases. Review support/security status before deployment.
+Current pins (not yet installed or host-tested; the full inventory is in [bootstrap/README.md](bootstrap/README.md)):
+
+| Component | Version | Where pinned |
+| --- | --- | --- |
+| K3s | `v1.35.9+k3s1` (Kubernetes `1.35.9`) | `bootstrap/k3s/VERSION` |
+| Argo CD | `v3.5.6` | `bootstrap/argocd/kustomization.yaml` |
+| Traefik chart | `41.4.0` | `applications/platform-traefik.yaml` |
+| Sealed Secrets chart | `2.20.0` (controller `0.40.0`) | `applications/platform-sealed-secrets.yaml` |
+
+Before the first install, re-check each pin against its upstream releases page for support and security status.
 
 ## Open decisions
 
@@ -71,9 +80,6 @@ Agents must not choose among these on their own (see [Agent rules](#agent-rules)
 | Area | Undecided |
 | --- | --- |
 | Argo CD self-management | Whether Argo CD manages its own installation through a child Application after bootstrap. The entry point itself is decided: app-of-apps. |
-| Sync policy | Per-Application use of automated sync, `selfHeal`, and `prune`. |
-| Namespace creation | A `namespace.yaml` in each service directory (sync wave `-1`), or `CreateNamespace=true` on the Application with labels from `managedNamespaceMetadata`. |
-| Sealed Secrets namespace | Upstream default `kube-system` (works with `kubeseal` defaults), or a dedicated `sealed-secrets` namespace (requires `--controller-namespace` on every `kubeseal` call). |
 | External access | Hostnames, TLS, internet exposure, and access to management interfaces such as the Argo CD UI and Grafana. |
 | Image registry | Registry location. Authentication is decided: host-level `registries.yaml`. |
 | CI | CI provider and which rendering checks run there. |
@@ -118,6 +124,7 @@ The local entry point is `python3 scripts/validate.py` for structural checks and
 | Path | Purpose |
 | --- | --- |
 | `bootstrap/` | Host setup instructions and client tool versions (`README.md`), initial Argo CD installation, and `root-app.yaml`, the root Application applied once by hand. |
+| `bootstrap/argocd/` | Manual Argo CD install source: pinned upstream manifest, `argocd` namespace, `argocd-cm` patch (annotation tracking, Application health). |
 | `bootstrap/k3s/` | `VERSION`, and credential-free templates `config.yaml.example` and `registries.yaml.example` for the files under `/etc/rancher/k3s/`. |
 | `applications/` | Child Application manifests, one file per component or service (`platform-<name>.yaml`, `app-<name>.yaml`). The root Application tracks this directory. |
 | `apps/<service>/` | Manifests or Helm values for one service. Rendered by that service's child Application. |
@@ -131,7 +138,7 @@ The local entry point is `python3 scripts/validate.py` for structural checks and
 ### App-of-apps layout
 
 ```text
-bootstrap/root-app.yaml        (applied once; later follows chosen sync policy)
+bootstrap/root-app.yaml        (applied once by hand; then automated, selfHeal, no prune)
   └─ tracks applications/
        ├─ platform-sealed-secrets.yaml  → platform/sealed-secrets/   wave -1
        ├─ platform-traefik.yaml         → platform/traefik/          wave -1
@@ -140,7 +147,7 @@ bootstrap/root-app.yaml        (applied once; later follows chosen sync policy)
 
 - Registering a component or service means adding one file under `applications/`. Do not put Application manifests inside `apps/` or `platform/`, so that the root Application and the child Applications never render the same object.
 - The sync wave annotation goes on the child Application manifest in `applications/`.
-- Child Applications carry the `resources-finalizer.argocd.argoproj.io` finalizer. With `prune` enabled on the root, deleting a file in `applications/` deletes that Application and all its resources. Treat such a deletion as decommissioning and confirm it first.
+- Child Applications carry the `resources-finalizer.argocd.argoproj.io` finalizer. Because the root does not prune, deleting a file in `applications/` only leaves that Application orphaned in the cluster. Decommissioning is a separate, approved step: delete the Application in Argo CD, which then cascades to all its resources. Confirm before either step.
 - Assign shared resources a single owner so that two Applications do not reconcile the same object.
 - The prepared root template uses a non-recursive directory source including only `*.yaml` in `applications/`. Keep child Application files directly in that directory; README files and `.example` templates are not resources.
 
@@ -167,7 +174,30 @@ Platform components follow the same pattern: `platform/<component>/`, `applicati
 - Selectors use only `app.kubernetes.io/name`. Selectors are immutable, so never put changing values such as a version into them.
 - Add common labels with Kustomize `labels:` and `includeSelectors: false`. Write selectors explicitly in each resource.
 - Leave labels of Helm-rendered resources to the chart.
-- Set `application.resourceTrackingMethod: annotation` in `argocd-cm`, so Argo CD tracking never conflicts with the `app.kubernetes.io/instance` label that Helm charts set.
+- `application.resourceTrackingMethod: annotation` is set in `argocd-cm` (by `bootstrap/argocd/argocd-cm-patch.yaml`), so Argo CD tracking never conflicts with the `app.kubernetes.io/instance` label that Helm charts set.
+
+### Sync policy
+
+Decided for the root and every child Application, and enforced by `scripts/validate.py`:
+
+```yaml
+syncPolicy:
+  automated:
+    selfHeal: true
+    prune: false
+```
+
+- A push to `main` deploys automatically, and live drift is reverted.
+- Resources removed from Git are **not** deleted from the cluster. Argo CD reports them as `OutOfSync` and requiring pruning. Deleting them is an approved manual step (`argocd app sync <app> --prune`, or deleting the object), never a side effect of an agent's commit.
+- Add `retry` to Applications whose resources depend on CRDs from another Application.
+
+### Namespaces
+
+- Every namespace is created by an explicit `Namespace` manifest with sync wave `-1`, owned by exactly one Application. `CreateNamespace=true` is not used; the validator rejects it.
+- Kustomize services: `apps/<name>/namespace.yaml`.
+- Helm components: `platform/<component>/extra/namespace.yaml`, delivered through the `extra/` source.
+- `kube-system` belongs to K3s. Components installed there (Sealed Secrets) do not ship a Namespace manifest.
+- `argocd` is created by the manual bootstrap source `bootstrap/argocd/namespace.yaml`.
 
 ### Directory layout
 
@@ -178,6 +208,7 @@ Project-owned service:
 ```text
 apps/<name>/
   kustomization.yaml
+  namespace.yaml
   deployment.yaml
   service.yaml
   ingress.yaml
@@ -192,7 +223,7 @@ Upstream Helm chart (platform components, or services packaged as charts):
 ```text
 platform/<component>/
   values.yaml
-  extra/            (optional: manifests the chart does not provide)
+  extra/            (Kustomize source for what the chart does not provide, such as namespace.yaml)
 ```
 
 - The child Application uses multi-source: one source is the chart repository with an exact chart version, and a second source is this repository with `ref: values`, referenced from the first as `$values/platform/<component>/values.yaml`. If `extra/` exists, add it as a third source.
@@ -205,9 +236,9 @@ References: [multiple sources](https://argo-cd.readthedocs.io/en/stable/user-gui
 
 1. Give the Arch host a stable LAN address, such as a DHCP reservation. Check the K3s host requirements. Copy `bootstrap/k3s/config.yaml.example` to `/etc/rancher/k3s/config.yaml`. It must include `disable: [traefik]` before the first K3s start, so the packaged Traefik is never installed. Copy `registries.yaml.example` to `/etc/rancher/k3s/registries.yaml` and fill in credentials on the host only.
 2. Install K3s with `INSTALL_K3S_VERSION` set from `bootstrap/k3s/VERSION`. Enable the systemd service at boot. Verify the node is ready, then reboot during setup and confirm that the service starts automatically and the node returns to `Ready`. Allow ports 80 and 443 from the LAN in the host firewall.
-3. Install Argo CD, add the `argoproj.io/Application` health check to `argocd-cm` (required for cross-Application sync waves), configure Git access, and apply `bootstrap/root-app.yaml` once. From then on, the root Application reconciles child Application definitions from `applications/` according to its selected policy; each child reconciles workloads according to its own policy. Until Traefik is synced there is no ingress, so reach the Argo CD UI or API with `kubectl port-forward`. Host configuration, systemd, and the host firewall belong to the host setup and maintenance process. Argo CD manages resources inside the cluster.
+3. Install Argo CD with `kubectl apply --server-side --force-conflicts -k bootstrap/argocd`. This pins the release and patches `argocd-cm` with annotation tracking and the `argoproj.io/Application` health check (required for cross-Application sync waves). Configure read-only Git access, then apply `bootstrap/root-app.yaml` once. From then on, the root Application reconciles child Application definitions from `applications/` according to its selected policy; each child reconciles workloads according to its own policy. Until Traefik is synced there is no ingress, so reach the Argo CD UI or API with `kubectl port-forward`. Host configuration, systemd, and the host firewall belong to the host setup and maintenance process. Argo CD manages resources inside the cluster.
 4. Sync platform prerequisites before their dependents, using the mechanism in [Sync ordering](#sync-ordering). When Argo CD uses a Helm chart, Helm renders the manifests and Argo CD reconciles the resulting resources.
-5. Change manifests, Kustomize settings, or Helm values in Git. Once the change reaches `main`, Applications with automated sync apply it. Record each Application's sync policy. Enable `selfHeal` where live configuration drift should be corrected. Review resource ownership and deletion impact before enabling `prune`.
+5. Change manifests, Kustomize settings, or Helm values in Git. Once the change reaches `main`, Argo CD applies it automatically (see [Sync policy](#sync-policy)). Removed resources must be pruned in a separate approved step.
 6. To roll back a deployment, revert the relevant Git change and verify the resulting sync and service behavior. Recover persistent data through the applicable backup procedure.
 
 References: [K3s requirements](https://docs.k3s.io/installation/requirements), [K3s configuration](https://docs.k3s.io/installation/configuration), [Argo CD declarative setup](https://argo-cd.readthedocs.io/en/stable/operator-manual/declarative-setup/), [cluster bootstrapping](https://argo-cd.readthedocs.io/en/stable/operator-manual/cluster-bootstrapping/), [automated sync](https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/), and [Helm integration](https://argo-cd.readthedocs.io/en/stable/user-guide/helm/).
@@ -224,7 +255,7 @@ Use the `argocd.argoproj.io/sync-wave` annotation. Lower waves sync first, and A
 
 - Inside one Application, waves order its resources. For example, a Namespace and its SealedSecrets can go in a lower wave than the Deployment that reads them.
 - Across Applications, the root Application orders child Applications by the wave on each manifest in `applications/`. Argo CD does not assess Application health by default, so without the `argoproj.io/Application` health check in `argocd-cm` the root would not wait for a wave to become healthy.
-- Applying a child Application does not trigger a manually synced child to deploy. If automated child sync is not selected, explicitly sync prerequisite children through an approved operator workflow before their dependents; waves alone do not resolve this. The prepared health fragment also checks child sync status, but actual first-bootstrap ordering must be verified on the selected Argo CD release.
+- Every child syncs automatically, so the root waits for wave `-1` children to report `Synced` and `Healthy` before creating wave `1` children. The health check in `bootstrap/argocd/argocd-cm-patch.yaml` treats an unsynced child as `Progressing`. Verify the actual first-bootstrap ordering on the installed Argo CD release.
 - Resources whose CRD comes from another Application, such as SealedSecrets or Traefik `IngressRoute`s, should set the sync option `SkipDryRunOnMissingResource=true` and rely on sync retry for the first bootstrap.
 
 References: [sync waves](https://argo-cd.readthedocs.io/en/stable/user-guide/sync-waves/) and [Application health](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/#argocd-app).
@@ -247,6 +278,7 @@ Confirm that the cluster can pull the image, then add the manifests under `apps/
 
 ## Secrets and network security
 
+- The controller runs in `kube-system` as `sealed-secrets-controller`, matching `kubeseal` defaults, so no `--controller-namespace` or `--controller-name` flags are needed.
 - Seal values using the target cluster's public certificate. Under the default strict scope, the ciphertext is bound to the Secret name and namespace. Reseal before changing either.
 - Commit SealedSecret ciphertext and references. Keep plaintext and base64-encoded Secret data, sealing private keys, credential-bearing kubeconfigs, server tokens, and registry tokens outside Git.
 - Keep sealing key backups in access-controlled storage and refresh them after key renewal. When recovering existing SealedSecrets in a rebuilt cluster, restore the corresponding keys and verify that the controller can recreate the Secrets. Verify through resource status and workload behavior without printing secret values.

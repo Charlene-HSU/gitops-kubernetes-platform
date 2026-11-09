@@ -15,10 +15,19 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: REPLACE_GIT_REPOSITORY_URL
+    repoURL: https://github.com/wowkfccc/gitops-kubernetes-platform.git
     targetRevision: main
     path: apps/REPLACE_SERVICE_NAME
   destination:
     server: https://kubernetes.default.svc
     namespace: REPLACE_SERVICE_NAME
-  # Add the chosen syncPolicy and namespace creation mechanism explicitly.
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    # If the service ships SealedSecrets, add:
+    # syncOptions:
+    #   - SkipDryRunOnMissingResource=true
+    # retry:
+    #   limit: 5
+    #   backoff: {duration: 10s, factor: 2, maxDuration: 3m}

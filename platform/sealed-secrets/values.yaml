@@ -1,0 +1,14 @@
+# Values for upstream chart sealed-secrets 2.20.0 (controller 0.40.0),
+# pinned in applications/platform-sealed-secrets.yaml.
+# Keys checked against
+# https://github.com/bitnami-labs/sealed-secrets/blob/helm-v2.20.0/helm/sealed-secrets/values.yaml
+#
+# Installed into kube-system with the service name kubeseal expects by default
+# (--controller-namespace kube-system --controller-name sealed-secrets-controller).
+fullnameOverride: sealed-secrets-controller
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi

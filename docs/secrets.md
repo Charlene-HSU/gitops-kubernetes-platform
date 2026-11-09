@@ -6,10 +6,9 @@ credentials. The agent verifies status and workload behavior only.
 
 ## Prepare the controller
 
-Choose controller namespace, exact chart/controller version, matching kubeseal
-version and the actual controller service name first. kubeseal defaults may not
-match Helm naming; set the chart name or use explicit CLI flags consistently.
-Deploy at wave `-1`, then verify controller readiness before sealing.
+The controller is chart `2.20.0` (controller `0.40.0`) in `kube-system`, named
+`sealed-secrets-controller`, matching kubeseal defaults. Use kubeseal `v0.40.0`.
+It deploys at wave `-1`; verify controller readiness before sealing.
 
 ## Sealing procedure (operator credential handling)
 

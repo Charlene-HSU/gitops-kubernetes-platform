@@ -1,2 +1,3 @@
-# Existing local validation dependency; install only in an approved environment.
+# Local validation dependencies; install only in an approved environment.
 PyYAML==6.0.3
+yamllint==1.37.1

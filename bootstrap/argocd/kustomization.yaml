@@ -1,0 +1,12 @@
+# Manual bootstrap source for Argo CD. Applied once by the operator, after approval:
+#   kubectl apply --server-side --force-conflicts -k bootstrap/argocd
+# Argo CD does not manage this installation (self-management is an open decision).
+# Upgrade by changing the pinned tag below and in bootstrap/README.md together.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.6/manifests/install.yaml
+patches:
+  - path: argocd-cm-patch.yaml
