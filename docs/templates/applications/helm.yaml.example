@@ -1,0 +1,34 @@
+# Save as applications/platform-<component>.yaml after resolving every value.
+# For a service chart: use app-<name>.yaml, apps/<name>/values.yaml and wave 1.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: REPLACE_COMPONENT_NAME
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: REPLACE_COMPONENT_NAME
+    app.kubernetes.io/part-of: gitops-kubernetes-platform
+    app.kubernetes.io/managed-by: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: REPLACE_CHART_REPOSITORY_URL
+      chart: REPLACE_CHART_NAME
+      targetRevision: REPLACE_EXACT_CHART_VERSION
+      helm:
+        releaseName: REPLACE_COMPONENT_NAME
+        valueFiles:
+          - $values/platform/REPLACE_COMPONENT_NAME/values.yaml
+    - repoURL: REPLACE_GIT_REPOSITORY_URL
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: REPLACE_COMPONENT_NAMESPACE
+  # Add the chosen syncPolicy and namespace creation mechanism explicitly.
+  # For extra manifests, add a third Git source with path:
+  # platform/REPLACE_COMPONENT_NAME/extra

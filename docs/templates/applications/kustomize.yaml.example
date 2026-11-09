@@ -1,0 +1,24 @@
+# Save as applications/app-<name>.yaml after resolving every REPLACE_ value.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: REPLACE_SERVICE_NAME
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: REPLACE_SERVICE_NAME
+    app.kubernetes.io/part-of: gitops-kubernetes-platform
+    app.kubernetes.io/managed-by: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: REPLACE_GIT_REPOSITORY_URL
+    targetRevision: main
+    path: apps/REPLACE_SERVICE_NAME
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: REPLACE_SERVICE_NAME
+  # Add the chosen syncPolicy and namespace creation mechanism explicitly.

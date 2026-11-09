@@ -1,0 +1,10 @@
+# Public registries need no credentials. This empty mapping is a valid baseline.
+# Registry selection is pending. Fill credentials on the host only, never here.
+{}
+# For a selected registry, replace the empty mapping on the host with:
+# configs:
+#   registry.example.invalid:
+#     auth:
+#       username: REPLACE_ON_HOST
+#       password: REPLACE_ON_HOST
+# Use a read-only pull token. Do not disable TLS certificate verification.

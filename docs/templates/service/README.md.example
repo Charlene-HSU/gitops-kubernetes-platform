@@ -1,0 +1,26 @@
+# REPLACE_SERVICE_NAME deployment contract
+
+Status: pending. Fill actual values and remove this notice before acceptance.
+Never record credentials or secret values here.
+
+| Item | Contract |
+| --- | --- |
+| Source project / owner | REPLACE_SOURCE_PROJECT |
+| Application / namespace | REPLACE_SERVICE_NAME |
+| Image digest / architecture | REPLACE_VERIFIED_IMAGE_AND_ARCHITECTURE |
+| Runtime / shutdown | REPLACE_PROCESS_AND_TERMINATION_BEHAVIOR |
+| Ports / callers / dependencies | REPLACE_TRAFFIC_CONTRACT |
+| Health checks | REPLACE_ACTUAL_ENDPOINTS_OR_WORKER_CHECKS |
+| ConfigMap settings | REPLACE_NONSECRET_KEYS_AND_DEFAULTS |
+| Secret names and keys | REPLACE_NAMES_AND_KEYS_ONLY |
+| Resource sizing | REPLACE_MEASUREMENTS_AND_BUDGET |
+| Ingress / TLS / access | REPLACE_APPROVED_POLICY_OR_NOT_APPLICABLE |
+| Storage / backup / restore | REPLACE_PVC_AND_RESTORE_EVIDENCE_OR_STATELESS |
+| Sync and namespace ownership | REPLACE_CHOSEN_POLICY |
+| Smoke test | REPLACE_EXPECTED_BEHAVIOR |
+| Rollback / migration constraints | REPLACE_RECOVERY_CONTRACT |
+
+## Verification
+
+Link dated verification records and tested Git revisions. Do not mark this
+service accepted until required checks and behavior pass in the target cluster.

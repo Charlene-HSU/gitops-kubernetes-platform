@@ -1,0 +1,19 @@
+# Route skeleton only; hostname, access scope and TLS remain undecided.
+# This HTTP example must not be interpreted as a selected TLS policy.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: REPLACE_SERVICE_NAME
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: REPLACE_APPROVED_HOSTNAME
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: REPLACE_SERVICE_NAME
+                port:
+                  name: http

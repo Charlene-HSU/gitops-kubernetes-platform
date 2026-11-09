@@ -1,0 +1,23 @@
+# Template only. Choose sync policy and Git source before creating root-app.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: root
+    app.kubernetes.io/part-of: gitops-kubernetes-platform
+    app.kubernetes.io/managed-by: argocd
+spec:
+  project: default
+  source:
+    repoURL: REPLACE_GIT_REPOSITORY_URL
+    targetRevision: main
+    path: applications
+    directory:
+      recurse: false
+      include: '*.yaml'
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  # Add the explicitly chosen syncPolicy here before activation.

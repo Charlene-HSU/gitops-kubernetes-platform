@@ -1,0 +1,56 @@
+# Service onboarding
+
+Follow [AGENTS.md](../AGENTS.md#onboarding-a-service). This runbook prepares Git
+changes; it does not authorize a commit, push or cluster mutation.
+
+## Collect the deployment contract
+
+Record these non-sensitive facts in `apps/<name>/README.md`:
+
+| Field | Required information |
+| --- | --- |
+| Identity | DNS-compatible name reused for directory, namespace, Deployment, Service and Application |
+| Source | Source project and image build owner; this repository owns deployment only |
+| Image | Reachable registry and digest, supported node architecture; prove a pull through workload startup |
+| Process | HTTP server, outbound worker, job or stateful workload; command, ports and shutdown behavior |
+| Health | Actual readiness/startup/liveness mechanisms; a dependency outage should not cause needless liveness restarts |
+| Configuration | Non-secret settings and defaults; required Secret names/keys without values |
+| Resources | Requests/limits justified by expected and observed use |
+| Access | Internal callers, approved ingress hostname/TLS/scope, external dependencies and DNS |
+| Data | PVCs/storage, backup owner and restore evidence before persistent onboarding |
+| Operations | Expected smoke test, log location, rollback trigger and data compatibility constraints |
+
+Do not create a Deployment for a guessed image or a dummy Secret to make the
+folder appear complete. Personal website, Discord Bot and MCP Server contracts
+are currently unknown and their deployments remain pending.
+
+## Prepare and review
+
+1. Start from [templates](templates/README.md); retain only applicable resources.
+   Confirm the namespace creation decision and assign it exactly one owner.
+2. Use digest-pinned images where possible. New private registries need a
+   separately approved host `registries.yaml` update and K3s restart.
+3. Put normal settings in a ConfigMap generator. Put real sealed output in
+   `sealedsecret-<name>-<purpose>.yaml`; reference expected Secret keys explicitly.
+4. Match Service selectors to Pod labels and targetPort to the named container
+   port. Avoid creating public routes for an outbound-only worker.
+5. Render and schema-validate the service before adding its Application. Review
+   generated names, namespace, ports, security context, probes and resource size.
+6. Register `applications/app-<name>.yaml`, wave `1`, with finalizer and explicitly
+   chosen sync policy. Complete rendering/schema validation again.
+
+## Verify after an authorized sync
+
+First confirm context and intended node. Read workload status, Events, rollout
+status and logs without printing secret data. Confirm correct image digest,
+readiness, ConfigMap/Secret availability and expected behavior.
+
+For HTTP, test in order: workload readiness, Service endpoints, approved Traefik
+route, then full route from a LAN client. For a bot, invoke a harmless known
+command. For MCP, connect with the intended authenticated client and invoke a
+non-destructive tool; protocol transport/auth details come from the service
+contract, not from guessed ingress settings.
+
+Record revision, observed results and remaining gaps in a verification record.
+Repeat the relevant smoke test after rollback. A Git revert does not roll back a
+database migration or restore deleted persistent data.

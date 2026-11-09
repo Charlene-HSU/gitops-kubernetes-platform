@@ -1,0 +1,7 @@
+# Copy to /etc/rancher/k3s/config.yaml before the first K3s start.
+# Single server: default SQLite, containerd, Flannel and ServiceLB remain enabled.
+disable:
+  - traefik
+write-kubeconfig-mode: "0600"
+# If remote API access is later approved, configure the stable address and
+# appropriate tls-san entries on the host. Never commit credentials here.

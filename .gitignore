@@ -1,0 +1,43 @@
+# Operating system and editor files
+.DS_Store
+._*
+*~
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Local credentials (encrypted SealedSecrets stay trackable)
+.env
+.env.*
+!.env.example
+.kube/
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+*.key
+*.p12
+*.pfx
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+registries.yaml
+
+# Local render output, verification logs, and backups
+/.local/
+/rendered/
+/reports/
+/backups/
+*.log
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+
+# Python validation cache / isolated environments
+__pycache__/
+*.py[cod]
+.venv/

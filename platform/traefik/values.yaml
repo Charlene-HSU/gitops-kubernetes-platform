@@ -1,0 +1,18 @@
+# Prepared against upstream chart v41.4.0; no Application is registered yet.
+# Re-render with the exact chart revision selected for deployment.
+deployment:
+  replicas: 1
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+service:
+  type: LoadBalancer
+providers:
+  kubernetesIngress:
+    enabled: true
+    publishedService:
+      enabled: true
+ingressRoute:
+  dashboard:
+    enabled: false
