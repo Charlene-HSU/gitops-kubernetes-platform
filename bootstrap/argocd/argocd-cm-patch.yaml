@@ -8,23 +8,95 @@ metadata:
 data:
   application.resourceTrackingMethod: annotation
   # Child Application health, required for cross-Application sync waves.
-  # An unsynced child is reported as Progressing so the root waits for it.
+  # A child is Healthy only when its status describes the current spec:
+  #   - no operation is requested or running, and the last one did not fail;
+  #   - status.sync.comparedTo matches spec sources and destination, so a
+  #     status left over from the previous chart version cannot release a wave;
+  #   - it is Synced, or OutOfSync only because of resources that would be
+  #     pruned (prune is disabled by policy, so those are expected leftovers).
+  # Tested by tests/test_repository.py (ApplicationHealthLua).
   resource.customizations.health.argoproj.io_Application: |
     hs = {}
     hs.status = "Progressing"
     hs.message = "Waiting for child Application status"
-    if obj.status ~= nil then
-      if obj.status.health ~= nil then
-        hs.status = obj.status.health.status
-        if obj.status.health.message ~= nil then
-          hs.message = obj.status.health.message
+    local function sameSource(a, b)
+      -- comparedTo.source is a non-pointer struct: for multi-source apps it can be
+      -- present with an empty repoURL. Treat that as absent.
+      if a ~= nil and (a.repoURL == nil or a.repoURL == "") then
+        a = nil
+      end
+      if b ~= nil and (b.repoURL == nil or b.repoURL == "") then
+        b = nil
+      end
+      if a == nil or b == nil then
+        return a == b
+      end
+      return a.repoURL == b.repoURL and a.targetRevision == b.targetRevision and a.path == b.path and a.chart == b.chart and a.ref == b.ref
+    end
+    local function sameSources(a, b)
+      if a == nil or b == nil then
+        return a == b
+      end
+      if #a ~= #b then
+        return false
+      end
+      for i = 1, #a do
+        if not sameSource(a[i], b[i]) then
+          return false
         end
       end
-      if obj.status.sync == nil or obj.status.sync.status ~= "Synced" then
-        if hs.status == "Healthy" then
-          hs.status = "Progressing"
-          hs.message = "Waiting for child Application sync"
+      return true
+    end
+    if obj.status == nil then
+      return hs
+    end
+    if obj.operation ~= nil then
+      hs.message = "Waiting for requested child operation"
+      return hs
+    end
+    local op = obj.status.operationState
+    if op ~= nil and (op.phase == "Running" or op.phase == "Terminating") then
+      hs.message = "Waiting for child sync operation"
+      return hs
+    end
+    if op ~= nil and (op.phase == "Failed" or op.phase == "Error") then
+      hs.status = "Degraded"
+      hs.message = "Child sync operation failed"
+      return hs
+    end
+    local sync = obj.status.sync
+    if sync == nil or sync.comparedTo == nil then
+      hs.message = "Waiting for child comparison"
+      return hs
+    end
+    local compared = sync.comparedTo
+    local destination = compared.destination
+    if destination == nil or obj.spec.destination == nil or destination.server ~= obj.spec.destination.server or destination.namespace ~= obj.spec.destination.namespace then
+      hs.message = "Waiting for child comparison of current destination"
+      return hs
+    end
+    if not sameSource(compared.source, obj.spec.source) or not sameSources(compared.sources, obj.spec.sources) then
+      hs.message = "Waiting for child comparison of current spec"
+      return hs
+    end
+    local synced = sync.status == "Synced"
+    if sync.status == "OutOfSync" and obj.status.resources ~= nil then
+      synced = true
+      for i = 1, #obj.status.resources do
+        local resource = obj.status.resources[i]
+        if resource.status ~= "Synced" and resource.requiresPruning ~= true then
+          synced = false
         end
       end
+    end
+    if obj.status.health ~= nil and obj.status.health.status ~= nil then
+      hs.status = obj.status.health.status
+      if obj.status.health.message ~= nil then
+        hs.message = obj.status.health.message
+      end
+    end
+    if not synced and hs.status == "Healthy" then
+      hs.status = "Progressing"
+      hs.message = "Waiting for child Application sync"
     end
     return hs

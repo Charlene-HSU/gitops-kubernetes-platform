@@ -7,8 +7,9 @@ choice in AGENTS.md and the affected runbook/manifest in the same change.
 | Area | Options and trade-offs | Blocks |
 | --- | --- | --- |
 | Argo CD self-management | Manual versioned bootstrap keeps controller recovery independent of itself; a child Application provides Git reconciliation but requires careful controller upgrade/rollback ownership | Final installation source and upgrade runbook |
-| External access | LAN-only routes limit intended reach; internet access needs DNS, TLS, authentication and firewall review. Management interfaces need their own policy | Ingress hostnames, certificates and remote access |
-| Registry | Hosted registry reduces local operations; a self-hosted registry adds storage, backup and availability responsibilities. Host-level pull credentials are already decided | Actual service image references and host credentials |
+| Website exposure and TLS | Every option needs DNS, TLS and an approved host firewall/router review before anything is reachable from the internet. Router port forward + cert-manager (HTTP-01 or DNS-01) exposes the home IP and makes every Traefik route reachable unless scoped; Cloudflare Tunnel needs no open port and keeps everything else unreachable from outside; Tailscale Funnel limits the domain to `*.ts.net` | Public `web` route, certificates |
+| MCP LAN-only enforcement | Cloudflare Tunnel that routes only the website makes it implicit; otherwise a Traefik `IPAllowList` middleware (requires `externalTrafficPolicy: Local` to see client IPs) or a LAN-only entrypoint | MCP Ingress |
+| Registry | Hosted registry reduces local operations; a self-hosted registry adds storage, backup and availability responsibilities. Running pods and restarts use the node's image cache, so a registry outage mainly blocks new pulls. The kubelet garbage-collects unused images under disk pressure, so a rollback to a previous digest can also need a pull; keep disk headroom, and a host-level pull-through cache can cover outages. Host-level pull credentials are already decided | Actual service image references and host credentials |
 | CI | Hosted CI reduces host maintenance; self-hosted CI needs runner security/availability. Start from the local validation command, then decide triggers and required checks | Pipeline file and enforcement |
 | Trivy | Build-time, scheduled and release-time scans cover different exposure windows; gating needs severity thresholds and expiring exceptions. Scan/deploy the same digest | Scan automation and release gates |
 | Monitoring | Upstream stack chart integrates components but may cost more memory; separately managed components offer narrower scope with more integration work. Choose retention/storage and alert delivery | Monitoring Applications and values |
@@ -25,6 +26,8 @@ choice in AGENTS.md and the affected runbook/manifest in the same change.
 | Sync policy | Root and children: automated, `selfHeal: true`, `prune: false` | AGENTS.md Sync policy, validator |
 | Namespace creation | Explicit `Namespace` manifests, wave `-1`; no `CreateNamespace=true` | AGENTS.md Namespaces, validator |
 | Sealed Secrets namespace | `kube-system`, service `sealed-secrets-controller` | `applications/platform-sealed-secrets.yaml` |
+| Hostnames | Centralized in `components/hostnames/hostnames.yaml`, filled by Kustomize replacements | AGENTS.md Hostnames |
+| Exposure scope | Website public; MCP LAN-only (no route until enforced); management interfaces via `kubectl port-forward` only | AGENTS.md Network exposure, validator |
 | K3s release line | 1.35 (`v1.35.9+k3s1`), replacing EOL 1.34 | `bootstrap/k3s/VERSION` |
 
 ## Inputs still needed

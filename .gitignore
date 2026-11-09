@@ -41,3 +41,6 @@ registries.yaml
 __pycache__/
 *.py[cod]
 .venv/
+
+# Stray nested clone created by mistake; never commit it
+/Desktop/

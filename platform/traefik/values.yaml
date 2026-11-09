@@ -17,5 +17,5 @@ providers:
       enabled: true
 ingressRoute:
   dashboard:
-    # Management interface access is an open decision.
+    # Decided: management interfaces get no route; use kubectl port-forward.
     enabled: false

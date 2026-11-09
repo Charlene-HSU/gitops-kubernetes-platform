@@ -78,17 +78,23 @@ access controls, backup frequency, retention, RPO (acceptable data loss) and RTO
    consistent backups or an approved quiesce/stop process. Stopping the K3s
    server service alone does not guarantee workload containers have stopped;
    explicitly verify application write activity is quiesced before copying data.
-2. In an approved maintenance window, stop K3s and verify the API/service has
+2. **While the Kubernetes API is still running**, export the Sealed Secrets
+   controller keys through the human-only private workflow (it reads them
+   through the API). Confirm the export succeeded and that the key count matches
+   the controller's active and historical keys before continuing. Record the
+   export time. Refresh key backups after renewal; retain keys needed for older
+   ciphertext. Do not stop K3s if this step failed.
+3. In an approved maintenance window, stop K3s and verify the API/service has
    stopped. Take a complete consistent copy of the SQLite `server/db/` directory
    and the matching server token. Keep any existing WAL/SHM files with that
    stopped directory snapshot; do not copy a live database and separately copy
-   moving WAL files as if that were an atomic backup.
-3. Back up host configuration and application data using each service's agreed
+   moving WAL files as if that were an atomic backup. Record the snapshot time.
+4. Back up host configuration and application data using each service's agreed
    consistency procedure. Preserve permissions, ownership and filesystem metadata.
-4. Export required controller keys through the human-only private workflow.
-   Refresh key backups after renewal; retain keys needed for older ciphertext.
 5. Transfer the protected backup off-host, verify integrity and access, and
-   record the backup ID, versions and data consistency method without secrets.
+   record the backup ID, versions, the key export and datastore snapshot times,
+   and the data consistency method, without secrets. A key export taken after
+   the snapshot is fine; one older than the last key renewal is not.
 6. Restart K3s and resume application writers through the approved maintenance
    process. Run the post-maintenance checks. Do not treat a failed backup as
    successful merely because services were restarted.

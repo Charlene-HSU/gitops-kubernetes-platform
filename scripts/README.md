@@ -45,3 +45,34 @@ An explicit tag can be syntactically pinned while still being mutable in the
 registry; only a digest binds content. Cluster behavior, service contracts,
 chart compatibility, resource sizing and registry tag immutability need separate
 review. A passing structural check is not deployment acceptance.
+
+## Offline sandbox tests
+
+`tests/test_repository.py` runs against the real repository files with only
+Python and PyYAML. It simulates what Argo CD would do and guards against drift:
+
+- Root directory source (non-recursive `*.yaml`) yields only child Applications.
+- Every Application uses the decided sync policy and this repository's URL.
+- Sync waves: platform before services; CRD consumers (SealedSecret,
+  IngressRoute) come after their provider and set `SkipDryRunOnMissingResource`.
+- Each namespace has exactly one owning Namespace manifest; `kube-system` has none.
+- The Application health Lua in `argocd-cm` is executed through a small
+  translator for its restricted Lua subset (unknown constructs fail the test).
+- Pinned versions in files match `AGENTS.md` and `bootstrap/README.md`;
+  K3s stays on a supported minor line.
+- Templates still pass the policy once placeholders are filled.
+- No plain Secret data; credential files are ignored by Git.
+
+These tests do not render Helm charts or the remote Argo CD manifest, and do not
+check API schemas. That still requires `--render` and testing on the Arch host.
+
+## Render pipeline and install script sandboxes
+
+`tests/test_repository.py` (`RenderPipelineSandbox`) runs `validate.render()`
+on the real repository, and on scratch copies with injected mistakes, with
+kubectl, Helm, kubeconform and yamllint replaced by an in-process Kustomize
+emulator (resources, components, replacements, namespace). Chart output is not
+available offline, so Helm sources render as empty.
+
+`tests/test_install_k3s.py` runs `bootstrap/k3s/install-k3s.sh` in a temporary
+directory with a stub installer and a stub `systemctl`.

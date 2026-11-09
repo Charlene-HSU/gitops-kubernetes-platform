@@ -11,7 +11,7 @@ Record these outside credential-bearing files:
 
 - Host architecture, CPU/RAM/disk capacity, stable LAN address and maintenance window.
 - Firewall implementation, allowed LAN ranges and ownership of ports 80/443.
-- A read-only credential for `https://github.com/wowkfccc/gitops-kubernetes-platform.git`
+- A read-only credential for `https://github.com/Charlene-HSU/gitops-kubernetes-platform.git`
   (deploy key or fine-grained token), managed outside Git.
 
 Decided: app-of-apps entry point; automated sync with `selfHeal` and no `prune`
@@ -65,18 +65,24 @@ Do not print that file or copy its filled contents back to this repository.
 
 ## 2. Install the pinned K3s release
 
-Use the official installer. Download it to a private temporary location outside
-this checkout and review it before execution. Do not run the installer until the
-config file disables Traefik. Example host-side sequence, after approval:
+Use the official installer through `k3s/install-k3s.sh`. Download the installer
+to a private temporary location outside this checkout and review it before
+execution. Host-side sequence, after approval:
 
 ```sh
+set -eu
 k3s_installer_dir="$(mktemp -d)"
 curl -fsSL https://get.k3s.io -o "$k3s_installer_dir/install.sh"
-sudo env INSTALL_K3S_VERSION="$(cat bootstrap/k3s/VERSION)" \
-  INSTALL_K3S_SKIP_START=true INSTALL_K3S_SKIP_ENABLE=true \
-  INSTALL_K3S_EXEC=server sh "$k3s_installer_dir/install.sh"
-sudo systemctl enable --now k3s
+# review "$k3s_installer_dir/install.sh" before continuing
+sudo bootstrap/k3s/install-k3s.sh "$k3s_installer_dir/install.sh"
 ```
+
+The wrapper aborts before the installer runs if `k3s/VERSION` is missing, empty
+or not an exact `vX.Y.Z+k3sN` release (the upstream installer would otherwise
+fall back to a floating channel), or if `/etc/rancher/k3s/config.yaml` does not
+disable the packaged Traefik. It enables and starts the service only after the
+installer succeeds. It finds `VERSION` next to itself, so the current directory
+does not matter. `tests/test_install_k3s.py` covers these cases with stubs.
 
 This explicitly separates installation from first service startup. Do not use
 `--cluster-init` or an external datastore for this SQLite single-node design.

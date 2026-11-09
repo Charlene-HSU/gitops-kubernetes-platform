@@ -23,10 +23,10 @@ spec:
         releaseName: REPLACE_COMPONENT_NAME
         valueFiles:
           - $values/platform/REPLACE_COMPONENT_NAME/values.yaml
-    - repoURL: https://github.com/wowkfccc/gitops-kubernetes-platform.git
+    - repoURL: https://github.com/Charlene-HSU/gitops-kubernetes-platform.git
       targetRevision: main
       ref: values
-    - repoURL: https://github.com/wowkfccc/gitops-kubernetes-platform.git
+    - repoURL: https://github.com/Charlene-HSU/gitops-kubernetes-platform.git
       targetRevision: main
       path: platform/REPLACE_COMPONENT_NAME/extra
   destination:

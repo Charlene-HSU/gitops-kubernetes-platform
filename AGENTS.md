@@ -34,7 +34,7 @@ These rules apply to every task. When a rule conflicts with a task request, stop
 | GitOps | Git, Argo CD | Manage service deployments and platform settings through declarative Applications that track a designated Git source. |
 | Configuration | Kubernetes YAML, Kustomize, Helm | Use Kustomize for project-owned manifests. For third-party components, use upstream Helm charts through Argo CD multi-source Applications, with chart versions and values tracked in Git (see [Conventions](#conventions)). |
 | Secrets | Sealed Secrets, kubeseal | Store encrypted SealedSecret resources in Git. The controller creates the corresponding Kubernetes Secrets in the cluster. |
-| Service entry points | Kubernetes Service, Ingress, Traefik | One shared HTTP entry point. The K3s-packaged Traefik is disabled. Argo CD installs Traefik from the upstream Helm chart under `platform/traefik/`. Hostnames, TLS, and external access remain open decisions. |
+| Service entry points | Kubernetes Service, Ingress, Traefik | One shared HTTP entry point. The K3s-packaged Traefik is disabled. Argo CD installs Traefik from the upstream Helm chart under `platform/traefik/`. Hostnames are centralized (see [Hostnames](#hostnames)); exposure scope is in [Network exposure](#network-exposure). The domain, public exposure method and TLS remain open. |
 | Monitoring | Prometheus, Grafana | Planned. Installation method, retention, and alert coverage remain open. |
 | Image scanning | Trivy | Planned. Scan timing, severity thresholds, and exception handling remain open. |
 | Network isolation | Kubernetes NetworkPolicy | Candidate. Review expected traffic and verify policy enforcement before deciding on isolation rules and additional controls. |
@@ -80,8 +80,8 @@ Agents must not choose among these on their own (see [Agent rules](#agent-rules)
 | Area | Undecided |
 | --- | --- |
 | Argo CD self-management | Whether Argo CD manages its own installation through a child Application after bootstrap. The entry point itself is decided: app-of-apps. |
-| External access | Hostnames, TLS, internet exposure, and access to management interfaces such as the Argo CD UI and Grafana. |
-| Image registry | Registry location. Authentication is decided: host-level `registries.yaml`. |
+| External access | Domain name; how the personal website is exposed to the internet (port forward, Cloudflare Tunnel, or another method) and its TLS; how MCP's LAN-only access is enforced. |
+| Image registry | Registry location, and whether to add a pull-through cache on the host to survive registry outages at deploy time. Authentication is decided: host-level `registries.yaml`. |
 | CI | CI provider and which rendering checks run there. |
 | Image scanning | When Trivy runs, severity thresholds, exception handling, and whether scans gate releases. |
 | Monitoring | Prometheus and Grafana installation method, retention, and alert coverage. |
@@ -127,12 +127,13 @@ The local entry point is `python3 scripts/validate.py` for structural checks and
 | `bootstrap/argocd/` | Manual Argo CD install source: pinned upstream manifest, `argocd` namespace, `argocd-cm` patch (annotation tracking, Application health). |
 | `bootstrap/k3s/` | `VERSION`, and credential-free templates `config.yaml.example` and `registries.yaml.example` for the files under `/etc/rancher/k3s/`. |
 | `applications/` | Child Application manifests, one file per component or service (`platform-<name>.yaml`, `app-<name>.yaml`). The root Application tracks this directory. |
+| `components/hostnames/` | Kustomize Component holding every Ingress hostname in one file. |
 | `apps/<service>/` | Manifests or Helm values for one service. Rendered by that service's child Application. |
 | `platform/<component>/` | Manifests or Helm values for one shared component, such as `sealed-secrets`, `traefik`, or `monitoring`. |
 | `docs/` | Runbooks, acceptance criteria, and verification records. |
 | `docs/templates/` | Inactive `.yaml.example` service and Application skeletons; never registered directly. |
 | `scripts/` | Read-only local structural and rendering/schema validation tools. |
-| `tests/` | Regression checks for validation failure modes. |
+| `tests/` | Offline sandbox tests: validator rules (`test_validate.py`), repository content and Argo CD behavior (`test_repository.py`), the K3s install wrapper (`test_install_k3s.py`). Run `python3 -m unittest discover -s tests`. |
 | `requirements-dev.txt` | Exact Python dependency for local validation; no automatic package installation. |
 
 ### App-of-apps layout
@@ -190,6 +191,9 @@ syncPolicy:
 - A push to `main` deploys automatically, and live drift is reverted.
 - Resources removed from Git are **not** deleted from the cluster. Argo CD reports them as `OutOfSync` and requiring pruning. Deleting them is an approved manual step (`argocd app sync <app> --prune`, or deleting the object), never a side effect of an agent's commit.
 - Add `retry` to Applications whose resources depend on CRDs from another Application.
+- `automated.enabled: false` is rejected; it silently turns automated sync off.
+- Every project Git source (path and `ref: values`) must use `REPOSITORY_URL` from `scripts/validate.py`, which must match `git remote get-url origin`. Only source fields the local renderer reproduces are allowed (`chart`/`helm.releaseName`/`helm.valueFiles`, `path`, `ref`; `directory` only on the root). `kustomize`, `plugin` and other Helm options are rejected until the renderer supports them, so local checks never pass on content Argo CD would render differently.
+- The Application health check in `argocd-cm` reports a child Healthy only when no operation is running or failed, its last comparison matches the current spec (sources and destination), and it is Synced or OutOfSync only by resources awaiting prune. A status left from the previous version cannot release the next wave.
 
 ### Namespaces
 
@@ -198,6 +202,20 @@ syncPolicy:
 - Helm components: `platform/<component>/extra/namespace.yaml`, delivered through the `extra/` source.
 - `kube-system` belongs to K3s. Components installed there (Sealed Secrets) do not ship a Namespace manifest.
 - `argocd` is created by the manual bootstrap source `bootstrap/argocd/namespace.yaml`.
+
+### Hostnames
+
+All Ingress hostnames live in `components/hostnames/hostnames.yaml`, one key per service. A service Ingress uses the placeholder host `hostname.set-by-components-hostnames.invalid` and includes `../../components/hostnames` under `components:`; a Kustomize replacement fills in the real value. Never write a real hostname in any manifest, Helm values file or template outside that component (Markdown may mention current URLs). Each Ingress has exactly one rule and is named after its hostnames key.
+
+`scripts/validate.py` enforces this:
+
+- Only `Ingress` may route traffic. `IngressRoute`, `IngressRouteTCP/UDP` and Gateway API routes (`HTTPRoute`, `GRPCRoute`, `TLSRoute`, `TCPRoute`, `UDPRoute`) are rejected in sources and in rendered output, because their hosts cannot come from the component.
+- Before rendering, an Ingress has exactly one rule with the placeholder host and no `defaultBackend`.
+- After rendering (`--render`), every route is checked against the Application (or `apps/<name>`/`platform/<name>` path) that produced it: its hosts must be that owner's own `hostnames.yaml` entry, catch-all rules are rejected, a LAN-only owner without enforcement may not render any route, and a registered Application must not use an undecided `.invalid` name. So `app-web` cannot be registered until the domain is chosen.
+- `hostnames.yaml` keys must each have exactly one replacement targeting the Ingress of the same name.
+- Helm charts keep their bundled Ingress/IngressRoute disabled. A chart-based component that needs a route adds an Ingress under `platform/<component>/extra/` with the same placeholder mechanism.
+
+Changing the domain in Git is a one-file change, but the website also bakes its canonical origin into the build (`site.yaml` in the site repository), so it must be rebuilt for the same domain; see [apps/web/README.md](apps/web/README.md). See [components/hostnames/README.md](components/hostnames/README.md).
 
 ### Directory layout
 
@@ -216,7 +234,8 @@ apps/<name>/
 ```
 
 - One resource per file, named after its kind in lowercase.
-- Generate ordinary settings with `configMapGenerator`, so content changes roll the Deployment.
+- Generate ordinary settings with `configMapGenerator`, so content changes roll the Deployment. Because prune is disabled, earlier hashed ConfigMaps stay behind; set `generatorOptions.annotations` `argocd.argoproj.io/compare-options: IgnoreExtraneous` so they do not keep the Application OutOfSync, and remove them with the cleanup procedure in [docs/troubleshooting.md](docs/troubleshooting.md). The validator enforces the annotation.
+- `secretGenerator` is rejected: it would put Secret data in Git. Use SealedSecrets.
 
 Upstream Helm chart (platform components, or services packaged as charts):
 
@@ -235,7 +254,7 @@ References: [multiple sources](https://argo-cd.readthedocs.io/en/stable/user-gui
 ## Host bootstrap and GitOps deployment
 
 1. Give the Arch host a stable LAN address, such as a DHCP reservation. Check the K3s host requirements. Copy `bootstrap/k3s/config.yaml.example` to `/etc/rancher/k3s/config.yaml`. It must include `disable: [traefik]` before the first K3s start, so the packaged Traefik is never installed. Copy `registries.yaml.example` to `/etc/rancher/k3s/registries.yaml` and fill in credentials on the host only.
-2. Install K3s with `INSTALL_K3S_VERSION` set from `bootstrap/k3s/VERSION`. Enable the systemd service at boot. Verify the node is ready, then reboot during setup and confirm that the service starts automatically and the node returns to `Ready`. Allow ports 80 and 443 from the LAN in the host firewall.
+2. Install K3s with `bootstrap/k3s/install-k3s.sh <reviewed installer>`, which passes `INSTALL_K3S_VERSION` from `bootstrap/k3s/VERSION` and refuses to run on a missing or malformed version. Enable the systemd service at boot. Verify the node is ready, then reboot during setup and confirm that the service starts automatically and the node returns to `Ready`. Allow ports 80 and 443 from the LAN in the host firewall.
 3. Install Argo CD with `kubectl apply --server-side --force-conflicts -k bootstrap/argocd`. This pins the release and patches `argocd-cm` with annotation tracking and the `argoproj.io/Application` health check (required for cross-Application sync waves). Configure read-only Git access, then apply `bootstrap/root-app.yaml` once. From then on, the root Application reconciles child Application definitions from `applications/` according to its selected policy; each child reconciles workloads according to its own policy. Until Traefik is synced there is no ingress, so reach the Argo CD UI or API with `kubectl port-forward`. Host configuration, systemd, and the host firewall belong to the host setup and maintenance process. Argo CD manages resources inside the cluster.
 4. Sync platform prerequisites before their dependents, using the mechanism in [Sync ordering](#sync-ordering). When Argo CD uses a Helm chart, Helm renders the manifests and Argo CD reconciles the resulting resources.
 5. Change manifests, Kustomize settings, or Helm values in Git. Once the change reaches `main`, Argo CD applies it automatically (see [Sync policy](#sync-policy)). Removed resources must be pruned in a separate approved step.
@@ -292,7 +311,17 @@ Confirm that the cluster can pull the image, then add the manifests under `apps/
 
 ### Network exposure
 
-- Keep initial ingress testing on the LAN. Decide internet exposure, TLS, and access to management interfaces separately. NetworkPolicy remains pending. Before choosing rules, map required ingress, egress, DNS, monitoring, and dependency traffic. If policies are adopted, test both allowed and denied connections against the actual cluster implementation.
+Decided exposure scope:
+
+| Service | Scope | Current state |
+| --- | --- | --- |
+| Personal website (`web`) | Public | Exposure method and TLS open |
+| MCP server (`mcp`) | LAN only | No enforcement mechanism chosen, so `scripts/validate.py` rejects any Ingress or IngressRoute under `apps/mcp/` |
+| Argo CD UI, Grafana, Traefik dashboard | Operators only | No Ingress; use `kubectl port-forward` bound to localhost |
+
+Traefik serves every route on the same host ports 80/443 and selects by Host header. If those ports are ever reachable from the internet, a LAN-only route is reachable too unless something enforces the scope (a tunnel that forwards only public hostnames, an `IPAllowList` middleware with `externalTrafficPolicy: Local`, or a LAN-only entrypoint). Opening the host firewall or router to the internet is a host change that requires approval and its own review.
+
+- Keep initial ingress testing on the LAN. NetworkPolicy remains pending. Before choosing rules, map required ingress, egress, DNS, monitoring, and dependency traffic. If policies are adopted, test both allowed and denied connections against the actual cluster implementation.
 
 References: [Sealed Secrets](https://github.com/bitnami/sealed-secrets) and [Kubernetes NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/).
 

@@ -15,7 +15,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/wowkfccc/gitops-kubernetes-platform.git
+    repoURL: https://github.com/Charlene-HSU/gitops-kubernetes-platform.git
     targetRevision: main
     path: apps/REPLACE_SERVICE_NAME
   destination:

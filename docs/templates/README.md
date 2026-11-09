@@ -24,7 +24,9 @@ image digest. Then adapt the contract:
 - Always include `namespace.yaml` (wave `-1`). Namespaces are created by explicit
   manifests, never `CreateNamespace=true`. Never give two Applications ownership
   of the same namespace.
-- Ingress is optional and waits for hostname/TLS/access decisions. Bots and
+- Ingress is optional. Its host is always the placeholder
+  `hostname.set-by-components-hostnames.invalid`; the real value comes from
+  [components/hostnames](../../components/hostnames/README.md). Bots and
   outbound workers may need neither Service nor Ingress nor HTTP probes.
 - Add only real kubeseal output when a Secret contract exists; no fake encrypted
   data or plaintext Secret file is included.

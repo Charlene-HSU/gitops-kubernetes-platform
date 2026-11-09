@@ -5,7 +5,12 @@ resources:
   - namespace.yaml
   - deployment.yaml
   - service.yaml
-# Add ingress.yaml only after hostname, access scope and TLS are decided.
+# For an HTTP route, only after its access scope is decided (MCP is LAN-only
+# without enforcement, so no route): add ingress.yaml above, name the Ingress
+# after the service, add the hostnames key and its replacement in
+# components/hostnames, and uncomment:
+# components:
+#   - ../../components/hostnames
 labels:
   - pairs:
       app.kubernetes.io/name: REPLACE_SERVICE_NAME
@@ -13,6 +18,12 @@ labels:
       app.kubernetes.io/managed-by: argocd
     includeSelectors: false
     includeTemplates: true
+# prune is disabled, so ConfigMaps from earlier hashes stay in the cluster. This
+# annotation keeps them from marking the Application OutOfSync; clean them up
+# through the approved procedure in docs/troubleshooting.md.
+generatorOptions:
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
 configMapGenerator:
   - name: REPLACE_SERVICE_NAME-config
     literals:

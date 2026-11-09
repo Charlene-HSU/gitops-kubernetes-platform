@@ -2,6 +2,7 @@
 
 | Topic | Document |
 | --- | --- |
+| 零基礎中文入門 | [給零基礎讀者的專案說明](給零基礎讀者的專案說明.md) |
 | Project overview and progress | [README](../README.md) |
 | Authoritative conventions and open decisions | [AGENTS.md](../AGENTS.md) |
 | Host and GitOps bootstrap | [bootstrap/README.md](../bootstrap/README.md) |

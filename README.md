@@ -28,6 +28,8 @@ Git main ──→ Argo CD root Application
                          └─ 個人網頁 / Discord Bot / MCP Server
 
 LAN 用戶端 ──→ 主機 80 / 443 ──→ ServiceLB ──→ Traefik ──→ Service / Pod
+網際網路 ──→（公開方式待定，只轉送個人網頁）──→ Traefik ──→ web
+管理介面（Argo CD UI 等）──→ 只用 kubectl port-forward
 ```
 
 | 層級 | 技術與責任 |
@@ -69,7 +71,8 @@ LAN 用戶端 ──→ 主機 80 / 443 ──→ ServiceLB ──→ Traefik �
 | [applications/](applications/README.md) | 每個元件或服務的子 Application | 已註冊 Traefik、Sealed Secrets |
 | [platform/traefik/](platform/traefik/README.md) | Traefik Helm values 與 namespace | 已完成；未渲染或安裝 |
 | [platform/sealed-secrets/](platform/sealed-secrets/README.md) | Sealed Secrets Helm values | 已完成；未渲染或安裝 |
-| [apps/](apps/README.md) | 個別服務部署設定 | 已建立導覽；服務契約待提供 |
+| [components/hostnames/](components/hostnames/README.md) | 所有 Ingress hostname 集中設定 | 已建立；網域待定 |
+| [apps/](apps/README.md) | 個別服務部署設定 | 已預留 `web`（個人網頁）、`mcp`（僅區網）；尚無 manifests |
 | [docs/templates/](docs/templates/README.md) | 不會自動部署的服務與 Application 範本 | 已建立 |
 | [scripts/](scripts/README.md) | 本機結構檢查與渲染／schema 驗證入口 | 已建立並附回歸測試 |
 
@@ -115,7 +118,7 @@ python3 scripts/validate.py --render
 下一步：
 
 1. 在開發機安裝 yamllint、kubectl、Helm、kubeconform，執行 `python3 scripts/validate.py --render` 完成離線渲染與 schema 驗證。
-2. 設定 Git remote 並推送到 `https://github.com/wowkfccc/gitops-kubernetes-platform.git`。
+2. 設定 Git remote 並推送到 `https://github.com/Charlene-HSU/gitops-kubernetes-platform.git`。
 3. 依 [bootstrap 程序](bootstrap/README.md) 在 Arch 主機安裝 K3s 與 Argo CD，設定唯讀 Git 憑證，套用根 Application。
 4. 提供個人網頁、Discord Bot、MCP Server 的部署契約（映像檔、埠、健康檢查、設定與 Secret 名稱），再逐一上線。
 

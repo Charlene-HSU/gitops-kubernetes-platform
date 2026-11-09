@@ -1,0 +1,32 @@
+# Included by service kustomizations that have an Ingress:
+#   components:
+#     - ../../components/hostnames
+# Each replacement targets the Ingress named after the service, so a service
+# without an Ingress (or not including this component) is unaffected.
+# The Ingress must contain spec.rules[0].host; use the placeholder
+# hostname.set-by-components-hostnames.invalid.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - hostnames.yaml
+replacements:
+  - source:
+      kind: ConfigMap
+      name: hostnames
+      fieldPath: data.web
+    targets:
+      - select:
+          kind: Ingress
+          name: web
+        fieldPaths:
+          - spec.rules.0.host
+  - source:
+      kind: ConfigMap
+      name: hostnames
+      fieldPath: data.mcp
+    targets:
+      - select:
+          kind: Ingress
+          name: mcp
+        fieldPaths:
+          - spec.rules.0.host

@@ -21,8 +21,10 @@ Record these non-sensitive facts in `apps/<name>/README.md`:
 | Operations | Expected smoke test, log location, rollback trigger and data compatibility constraints |
 
 Do not create a Deployment for a guessed image or a dummy Secret to make the
-folder appear complete. Personal website, Discord Bot and MCP Server contracts
-are currently unknown and their deployments remain pending.
+folder appear complete. The personal website contract is drafted in
+[apps/web/README.md](../apps/web/README.md); the MCP server has a reserved slot
+in [apps/mcp/README.md](../apps/mcp/README.md); the Discord Bot contract is
+still unknown. None is deployable yet.
 
 ## Prepare and review
 
@@ -32,11 +34,15 @@ are currently unknown and their deployments remain pending.
    separately approved host `registries.yaml` update and K3s restart.
 3. Put normal settings in a ConfigMap generator. Put real sealed output in
    `sealedsecret-<name>-<purpose>.yaml`; reference expected Secret keys explicitly.
-4. Match Service selectors to Pod labels and targetPort to the named container
+4. For an HTTP route, confirm the service's access scope is decided, then follow
+   [components/hostnames](../components/hostnames/README.md): one Ingress named
+   after the service, one rule with the placeholder host, a hostnames key and its
+   replacement, and `components: [../../components/hostnames]`.
+5. Match Service selectors to Pod labels and targetPort to the named container
    port. Avoid creating public routes for an outbound-only worker.
-5. Render and schema-validate the service before adding its Application. Review
+6. Render and schema-validate the service before adding its Application. Review
    generated names, namespace, ports, security context, probes and resource size.
-6. Register `applications/app-<name>.yaml`, wave `1`, with the finalizer and the
+7. Register `applications/app-<name>.yaml`, wave `1`, with the finalizer and the
    standard sync policy (automated, `selfHeal`, no `prune`). Run rendering/schema
    validation again.
 

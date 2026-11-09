@@ -18,6 +18,30 @@ CRD_SCHEMA = ('https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/'
               '{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json')
 EXACT_VERSION = re.compile(r'^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$')
 PLACEHOLDER = re.compile(r'REPLACE_[A-Z_]+')
+HOSTNAMES = 'components/hostnames/hostnames.yaml'
+PLACEHOLDER_HOST = 'hostname.set-by-components-hostnames.invalid'
+DNS_NAME = re.compile(r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?')
+HOSTNAMES_COMPONENT = 'components/hostnames/kustomization.yaml'
+HOST_FIELDS = {'spec.rules.0.host', 'spec.tls.0.hosts.0'}
+DNS_LABEL = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?')
+# The one repository every project Git source must point at. Keep in sync with `git remote`.
+REPOSITORY_URL = 'https://github.com/Charlene-HSU/gitops-kubernetes-platform.git'
+# Services whose LAN-only access has no enforcement mechanism yet: no HTTP route allowed.
+LAN_ONLY_UNENFORCED = {'mcp'}
+# Every routing API that could expose a Service. Only Ingress is supported, because only
+# Ingress hosts can be filled from components/hostnames; the rest are rejected outright.
+ROUTE_KINDS = {'Ingress', 'IngressRoute', 'IngressRouteTCP', 'IngressRouteUDP',
+               'HTTPRoute', 'GRPCRoute', 'TLSRoute', 'TCPRoute', 'UDPRoute'}
+# Application source fields the local renderer reproduces faithfully. Anything else
+# (kustomize, plugin, extra helm options, ...) would render differently from Argo CD.
+SOURCE_KEYS = {
+    'chart': {'repoURL', 'chart', 'targetRevision', 'helm'},
+    'ref': {'repoURL', 'targetRevision', 'ref'},
+    'path': {'repoURL', 'targetRevision', 'path'},
+}
+HELM_KEYS = {'releaseName', 'valueFiles'}
+ROOT_DIRECTORY = {'recurse': False, 'include': '*.yaml'}
+COMPARE_OPTIONS = 'argocd.argoproj.io/compare-options'
 
 
 class Invalid(ValueError):
@@ -87,6 +111,185 @@ def check_resources(documents):
                 raise Invalid('Kustomize helmCharts is not supported; use a multi-source Application')
 
 
+def mapping(value, what):
+    if not isinstance(value, dict):
+        raise Invalid(f'{what} must be a mapping')
+    return value
+
+
+def sequence(value, what):
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise Invalid(f'{what} must be a list')
+    return value
+
+
+def normalize_repository(url):
+    url = url.strip().rstrip('/')
+    match = re.fullmatch(r'(?:ssh://)?git@([^:/]+)[:/](.+)', url)
+    if match:
+        url = f'https://{match.group(1)}/{match.group(2)}'
+    return url.removesuffix('.git').lower()
+
+
+def check_remote(root):
+    """The configured origin, if any, must be the repository Applications point at."""
+    proc = subprocess.run(['git', 'remote', 'get-url', 'origin'], cwd=root, capture_output=True, text=True)
+    if proc.returncode == 0 and normalize_repository(proc.stdout) != normalize_repository(REPOSITORY_URL):
+        raise Invalid('git origin differs from REPOSITORY_URL; Applications would track another repository')
+
+
+def load_hostnames(root):
+    """Return {service key: hostname}, validating values and the component wiring."""
+    docs = load_yaml((root / HOSTNAMES).read_text())
+    if len(docs) != 1:
+        raise Invalid('hostnames.yaml must contain exactly one document')
+    config = mapping(docs[0], 'hostnames.yaml')
+    metadata = mapping(config.get('metadata'), 'hostnames metadata')
+    annotations = mapping(metadata.get('annotations') or {}, 'hostnames annotations')
+    if config.get('kind') != 'ConfigMap' or metadata.get('name') != 'hostnames' \
+            or annotations.get('config.kubernetes.io/local-config') != 'true':
+        raise Invalid('hostnames.yaml must be the local-config ConfigMap named hostnames')
+    data = mapping(config.get('data'), 'hostnames data')
+    if not data:
+        raise Invalid('hostnames.yaml needs at least one hostname')
+    for key, value in data.items():
+        if not isinstance(key, str) or not DNS_LABEL.fullmatch(key):
+            raise Invalid('hostname keys must be service names (DNS labels)')
+        if not isinstance(value, str) or not DNS_NAME.fullmatch(value) or value == PLACEHOLDER_HOST:
+            raise Invalid(f'hostname for key {key!r} is not a valid DNS name')
+    if len(set(data.values())) != len(data):
+        raise Invalid('hostnames must be unique')
+    component = mapping(yaml.safe_load((root / HOSTNAMES_COMPONENT).read_text()), 'hostnames component')
+    if component.get('kind') != 'Component' or 'hostnames.yaml' not in sequence(component.get('resources'), 'resources'):
+        raise Invalid('components/hostnames must be a Component that includes hostnames.yaml')
+    wired = []
+    for replacement in sequence(component.get('replacements'), 'replacements'):
+        source = mapping(mapping(replacement, 'replacement').get('source'), 'replacement source')
+        key = str(source.get('fieldPath', '')).removeprefix('data.')
+        if source.get('kind') != 'ConfigMap' or source.get('name') != 'hostnames' or key not in data:
+            raise Invalid('each replacement must read data.<key> of the hostnames ConfigMap')
+        targets = sequence(replacement.get('targets'), 'replacement targets')
+        if len(targets) != 1:
+            raise Invalid(f'replacement for {key!r} must have exactly one target')
+        target = mapping(targets[0], 'replacement target')
+        fields = set(sequence(target.get('fieldPaths'), 'fieldPaths'))
+        if target.get('select') != {'kind': 'Ingress', 'name': key} \
+                or 'spec.rules.0.host' not in fields or not fields <= HOST_FIELDS:
+            raise Invalid(f'replacement for {key!r} must target Ingress {key!r} at spec.rules.0.host')
+        wired.append(key)
+    if sorted(wired) != sorted(data):
+        raise Invalid('every hostnames key needs exactly one replacement')
+    return dict(data)
+
+
+def ingress_hosts(doc):
+    """Hosts an Ingress routes; None marks a catch-all (rule without host, or defaultBackend)."""
+    spec = mapping(doc.get('spec'), 'Ingress spec')
+    hosts = [None] if spec.get('defaultBackend') is not None else []
+    for rule in sequence(spec.get('rules'), 'Ingress rules'):
+        hosts.append(mapping(rule, 'Ingress rule').get('host'))
+    for tls in sequence(spec.get('tls'), 'Ingress tls'):
+        for host in sequence(mapping(tls, 'Ingress tls entry').get('hosts'), 'tls hosts'):
+            hosts.append(host)
+    return hosts
+
+
+def check_route_kind(doc):
+    if doc.get('kind') != 'Ingress':
+        raise Invalid(f'{doc.get("kind")} is not supported; expose HTTP only through an Ingress whose host '
+                      'comes from components/hostnames (disable routes bundled in Helm charts)')
+
+
+def check_source_route(doc):
+    """Before rendering: one Ingress rule with the placeholder; components/hostnames fills it in."""
+    check_route_kind(doc)
+    spec = mapping(doc.get('spec'), 'Ingress spec')
+    if spec.get('defaultBackend') is not None:
+        raise Invalid('Ingress defaultBackend is a catch-all route; use one host rule')
+    if len(sequence(spec.get('rules'), 'Ingress rules')) != 1:
+        raise Invalid('Ingress must have exactly one rule; components/hostnames fills rules[0] only')
+    if any(host != PLACEHOLDER_HOST for host in ingress_hosts(doc)):
+        raise Invalid(f'Ingress hosts must be {PLACEHOLDER_HOST}; set real names in {HOSTNAMES}')
+
+
+def check_rendered_routes(docs, hostnames, owner, registered=True):
+    """After rendering: routes of `owner` (the service/Application) may only use its own hostname.
+
+    A registered (deployable) source must not use an undecided .invalid name; an
+    unregistered path being prepared may, so manifests can be written before the domain.
+    """
+    for doc in docs:
+        if not isinstance(doc, dict) or doc.get('kind') not in ROUTE_KINDS:
+            continue
+        check_route_kind(doc)
+        if owner in LAN_ONLY_UNENFORCED:
+            raise Invalid(f'{owner} is LAN-only and its enforcement is undecided; it must not render any route')
+        expected = hostnames.get(owner)
+        for host in ingress_hosts(doc):
+            if host is None:
+                raise Invalid('Ingress has a catch-all rule or defaultBackend without a host')
+            if host == PLACEHOLDER_HOST:
+                raise Invalid('Ingress kept the placeholder host; include components/hostnames '
+                              'and name the Ingress after its hostnames key')
+            if expected is None:
+                raise Invalid(f'{owner} has no key in {HOSTNAMES}, so it may not render routes')
+            if host != expected:
+                raise Invalid(f'{owner} routes a host that is not its own {HOSTNAMES} entry')
+            if registered and host.endswith('.invalid'):
+                raise Invalid('Ingress uses an undecided .invalid hostname; choose the domain first')
+
+
+def check_kustomization(doc):
+    """Generators: no Secrets in Git; generated ConfigMaps must not block sync with prune disabled."""
+    if doc.get('secretGenerator'):
+        raise Invalid('secretGenerator puts Secret data in Git; use SealedSecrets')
+    if doc.get('configMapGenerator'):
+        options = mapping(doc.get('generatorOptions') or {}, 'generatorOptions')
+        annotations = mapping(options.get('annotations') or {}, 'generatorOptions.annotations')
+        if 'IgnoreExtraneous' not in str(annotations.get(COMPARE_OPTIONS, '')):
+            raise Invalid(f'configMapGenerator needs generatorOptions.annotations {COMPARE_OPTIONS}: '
+                          'IgnoreExtraneous; old hashed ConfigMaps are never pruned')
+
+
+def check_source(source, sources):
+    if source.get('chart'):
+        kind = 'chart'
+    elif source.get('ref'):
+        kind = 'ref'
+    elif source.get('path'):
+        kind = 'path'
+    else:
+        raise Invalid('Application source needs chart, ref or path')
+    allowed = set(SOURCE_KEYS[kind])
+    if kind == 'path' and source['path'] == 'applications':
+        allowed.add('directory')
+        if source.get('directory', ROOT_DIRECTORY) != ROOT_DIRECTORY:
+            raise Invalid('the applications/ directory source must be non-recursive *.yaml')
+    extra = set(source) - allowed
+    if extra:
+        raise Invalid(f'unsupported source fields {sorted(extra)}; the local renderer would differ from Argo CD')
+    if not source.get('repoURL') or not source.get('targetRevision'):
+        raise Invalid('every Application source needs repoURL and targetRevision')
+    if kind == 'chart':
+        if not EXACT_VERSION.fullmatch(str(source['targetRevision'])):
+            raise Invalid('Helm chart revision must be an exact version')
+        helm = mapping(source.get('helm') or {}, 'helm')
+        if set(helm) - HELM_KEYS:
+            raise Invalid('only helm.releaseName and helm.valueFiles are supported')
+        values = sequence(helm.get('valueFiles'), 'valueFiles')
+        if not values or not all(isinstance(v, str) and v.startswith('$values/') for v in values):
+            raise Invalid('chart valueFiles must use $values/ from this repository')
+        if not any(s.get('ref') == 'values' for s in sources):
+            raise Invalid('chart must use a Git values source with ref: values')
+        return
+    if source['repoURL'] != REPOSITORY_URL:
+        raise Invalid('project Git sources must use REPOSITORY_URL; another repository would not render locally')
+    if source['targetRevision'] != 'main':
+        raise Invalid('project Git sources must track main')
+
+
 def check_application(doc, relative):
     spec = doc.get('spec', {})
     metadata = doc.get('metadata', {})
@@ -112,6 +315,8 @@ def check_application(doc, relative):
     automated = sync_policy.get('automated')
     if not isinstance(automated, dict) or automated.get('selfHeal') is not True:
         raise Invalid('Application requires syncPolicy.automated.selfHeal: true')
+    if automated.get('enabled', True) is not True:
+        raise Invalid('Application must not set syncPolicy.automated.enabled: false')
     if automated.get('prune') is not False:
         raise Invalid('Application requires syncPolicy.automated.prune: false')
     child = relative.startswith('applications/')
@@ -126,15 +331,7 @@ def check_application(doc, relative):
         if Path(relative).stem not in {f'app-{name}', f'platform-{name}'}:
             raise Invalid('Application filename must match its component name')
     for source in sources:
-        if not source.get('repoURL') or not source.get('targetRevision'):
-            raise Invalid('every Application source needs repoURL and targetRevision')
-        if source.get('chart'):
-            if not EXACT_VERSION.fullmatch(str(source['targetRevision'])):
-                raise Invalid('Helm chart revision must be an exact version')
-            if not any(s.get('ref') == 'values' for s in sources):
-                raise Invalid('chart must use a Git values source with ref: values')
-        elif source['targetRevision'] != 'main':
-            raise Invalid('project Git sources must track main')
+        check_source(source, sources)
     return sources
 
 
@@ -175,10 +372,19 @@ def structural(root):
                 continue  # Templates need valid YAML, but are intentionally not deployable.
             if PLACEHOLDER.search(text):
                 raise Invalid('unresolved placeholder in active YAML')
+            if relative == HOSTNAMES:
+                load_hostnames(root)
             check_resources(docs)
             for doc in docs:
                 if not isinstance(doc, dict):
                     raise Invalid('active YAML document must be a mapping')
+                if Path(relative).name == 'kustomization.yaml':
+                    check_kustomization(doc)
+                if doc.get('kind') in ROUTE_KINDS:
+                    service = Path(relative).parts[1] if relative.startswith('apps/') else None
+                    if service in LAN_ONLY_UNENFORCED:
+                        raise Invalid(f'{service} is LAN-only and its enforcement is undecided; no HTTP route yet')
+                    check_source_route(doc)
                 if doc.get('kind') == 'Application':
                     if relative.startswith(('apps/', 'platform/')):
                         raise Invalid('Application belongs in applications/, not a child source')
@@ -186,6 +392,13 @@ def structural(root):
                     applications.append((relative, doc))
         except (Invalid, UnicodeError) as exc:
             failures.append(f'{relative}: {exc}')
+        except (AttributeError, KeyError, TypeError) as exc:
+            # Malformed structure; report per file and keep checking the rest.
+            failures.append(f'{relative}: malformed resource structure ({type(exc).__name__})')
+    try:
+        check_remote(root)
+    except Invalid as exc:
+        failures.append(f'git remote: {exc}')
     version = (root / 'bootstrap/k3s/VERSION').read_text().strip()
     if not re.fullmatch(r'v\d+\.\d+\.\d+\+k3s\d+', version):
         failures.append('bootstrap/k3s/VERSION: exact K3s release required')
@@ -241,6 +454,7 @@ def render(root, applications, version):
     schema_dir = root / 'schemas'
     if schema_dir.exists():
         schema_args += ['-schema-location', str(schema_dir / '{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json')]
+    hostnames = load_hostnames(root)
     rendered_paths = set()
     count = 0
     for relative, app in applications:
@@ -257,7 +471,7 @@ def render(root, applications, version):
                 if source['path'] in rendered_paths:
                     continue
                 rendered_paths.add(source['path'])
-                if path == root / 'applications':
+                if source['path'] == 'applications':
                     # Same plain-directory source as root; never feed README to kubectl.
                     docs = []
                     for file in sorted(path.glob('*.yaml')):
@@ -269,7 +483,9 @@ def render(root, applications, version):
                     output = command(['kubectl', 'kustomize', str(path)], root)
             else:
                 continue  # ref-only values source is not an additional manifest source.
-            check_resources(load_yaml(output))
+            rendered = load_yaml(output)
+            check_resources(rendered)
+            check_rendered_routes(rendered, hostnames, app['metadata']['name'])
             command(schema_args, root, output)
             count += 1
         print(f'PASS render and schema: {relative}')
@@ -280,7 +496,11 @@ def render(root, applications, version):
             if str(path.relative_to(root)) in rendered_paths:
                 continue
             output = command(['kubectl', 'kustomize', str(path)], root)
-            check_resources(load_yaml(output))
+            rendered = load_yaml(output)
+            check_resources(rendered)
+            parts = path.relative_to(root).parts
+            owner = parts[1] if len(parts) > 1 and parts[0] in ('apps', 'platform') else parts[0]
+            check_rendered_routes(rendered, hostnames, owner, registered=False)
             command(schema_args, root, output)
             count += 1
     if not count:
@@ -303,7 +523,7 @@ def main():
             render(ROOT, applications, version)
         else:
             print('NOT RUN: yamllint, rendering, schema validation, cluster checks (use --render for offline deployment checks)')
-    except (Invalid, OSError, subprocess.CalledProcessError, KeyError, TypeError) as exc:
+    except (Invalid, OSError, subprocess.CalledProcessError, KeyError, TypeError, AttributeError) as exc:
         print(f'ERROR: validation could not complete ({type(exc).__name__}): {exc}', file=sys.stderr)
         return 1
     return 0

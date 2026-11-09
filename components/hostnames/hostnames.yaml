@@ -1,0 +1,15 @@
+# Single source of truth for every Ingress hostname.
+# Rendering-only input: the local-config annotation keeps it out of the cluster.
+# Change a value here and push; every consuming Ingress is updated on sync.
+# The website also bakes its origin into its build; rebuild it for a new domain.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hostnames
+  annotations:
+    config.kubernetes.io/local-config: "true"
+data:
+  # Public personal website. Domain not chosen yet.
+  web: www.example.invalid
+  # LAN-only MCP server. Domain and LAN-only enforcement not chosen yet.
+  mcp: mcp.lan.example.invalid
