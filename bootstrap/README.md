@@ -49,7 +49,11 @@ automatically; installing packages requires approval.
 3. Plan firewall rules for approved clients. Do not expose the Kubernetes API,
    Argo CD, Grafana or other management interfaces to the internet by default.
 4. Review `k3s/config.yaml.example`; it disables packaged Traefik while retaining
-   the default SQLite, ServiceLB, containerd and networking components.
+   the default SQLite, ServiceLB, containerd and networking components, and
+   enables Secret encryption at rest. Both must be in place before the first
+   start; `k3s/install-k3s.sh` refuses to install otherwise. After the first
+   start, add `/var/lib/rancher/k3s/server/cred/encryption-config.json` to the
+   protected off-host backup, separately from the datastore copy.
 
 After approval, on the host:
 

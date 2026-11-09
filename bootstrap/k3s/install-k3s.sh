@@ -8,7 +8,8 @@
 #   current directory, and must be an exact vX.Y.Z+k3sN release. A missing, empty or
 #   malformed file aborts before the installer runs, so the installer can never fall
 #   back to a channel (floating) version.
-# - The K3s config must already disable the packaged Traefik.
+# - The K3s config must already disable the packaged Traefik and enable Secret
+#   encryption at rest; both are hard to change after the first start.
 # - The service is enabled and started only if the installer succeeded.
 #
 # Test hooks (used by tests/test_install_k3s.py): K3S_CONFIG_FILE overrides the config
@@ -35,6 +36,8 @@ config=${K3S_CONFIG_FILE:-/etc/rancher/k3s/config.yaml}
 [ -r "$config" ] || fail "missing $config; copy bootstrap/k3s/config.yaml.example first"
 grep -Eq '^disable:' "$config" && grep -Eq '^[[:space:]]*-[[:space:]]*traefik[[:space:]]*$' "$config" \
   || fail "$config must disable the packaged traefik before the first start"
+grep -Eq '^secrets-encryption:[[:space:]]*true[[:space:]]*$' "$config" \
+  || fail "$config must set secrets-encryption: true before the first start"
 
 echo "install-k3s: installing K3s $version"
 env INSTALL_K3S_VERSION="$version" \

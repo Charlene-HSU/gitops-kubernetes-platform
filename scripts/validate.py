@@ -42,6 +42,9 @@ SOURCE_KEYS = {
 HELM_KEYS = {'releaseName', 'valueFiles'}
 ROOT_DIRECTORY = {'recurse': False, 'include': '*.yaml'}
 COMPARE_OPTIONS = 'argocd.argoproj.io/compare-options'
+PSA_ENFORCE = 'pod-security.kubernetes.io/enforce'
+# Pod settings that break out of the container onto the single host. Rejected for services.
+HOST_ESCAPE_FLAGS = ('privileged', 'allowPrivilegeEscalation', 'hostPID', 'hostNetwork', 'hostIPC')
 
 
 class Invalid(ValueError):
@@ -96,6 +99,36 @@ def walk(value):
     elif isinstance(value, list):
         for child in value:
             yield from walk(child)
+
+
+def expand_lists(documents):
+    """Flatten Kubernetes `*List` collections, as Argo CD and kubeconform do, so every
+    check sees each resource individually instead of only the wrapper."""
+    for doc in documents:
+        if isinstance(doc, dict) and str(doc.get('kind', '')).endswith('List') and 'items' in doc:
+            yield from expand_lists(sequence(doc.get('items'), f'{doc.get("kind")} items'))
+        else:
+            yield doc
+
+
+def check_pod_security(documents):
+    """Services must not escape to the host: the cluster is one node, so a privileged Pod is root on it."""
+    for doc in documents:
+        for item in walk(doc):
+            for flag in HOST_ESCAPE_FLAGS:
+                if item.get(flag) is True:
+                    raise Invalid(f'{flag}: true is forbidden for services (Pod Security restricted)')
+            if 'hostPath' in item:
+                raise Invalid('hostPath volumes are forbidden for services')
+            if 'hostPort' in item:
+                raise Invalid('hostPort is forbidden for services; route through Traefik')
+            capabilities = item.get('capabilities')
+            if isinstance(capabilities, dict) and capabilities.get('add'):
+                raise Invalid('adding Linux capabilities is forbidden for services')
+            if item.get('kind') == 'Namespace':
+                labels = (item.get('metadata') or {}).get('labels') or {}
+                if labels.get(PSA_ENFORCE) != 'restricted':
+                    raise Invalid(f'service Namespace needs label {PSA_ENFORCE}: restricted')
 
 
 def check_resources(documents):
@@ -220,7 +253,7 @@ def check_rendered_routes(docs, hostnames, owner, registered=True):
     A registered (deployable) source must not use an undecided .invalid name; an
     unregistered path being prepared may, so manifests can be written before the domain.
     """
-    for doc in docs:
+    for doc in expand_lists(docs):
         if not isinstance(doc, dict) or doc.get('kind') not in ROUTE_KINDS:
             continue
         check_route_kind(doc)
@@ -367,7 +400,7 @@ def structural(root):
             if not is_yaml:
                 continue
             text = path.read_text()
-            docs = load_yaml(text)
+            docs = list(expand_lists(load_yaml(text)))
             if relative.endswith('.example'):
                 continue  # Templates need valid YAML, but are intentionally not deployable.
             if PLACEHOLDER.search(text):
@@ -375,6 +408,8 @@ def structural(root):
             if relative == HOSTNAMES:
                 load_hostnames(root)
             check_resources(docs)
+            if relative.startswith('apps/'):
+                check_pod_security(docs)
             for doc in docs:
                 if not isinstance(doc, dict):
                     raise Invalid('active YAML document must be a mapping')
@@ -483,8 +518,10 @@ def render(root, applications, version):
                     output = command(['kubectl', 'kustomize', str(path)], root)
             else:
                 continue  # ref-only values source is not an additional manifest source.
-            rendered = load_yaml(output)
+            rendered = list(expand_lists(load_yaml(output)))
             check_resources(rendered)
+            if Path(relative).name.startswith('app-'):
+                check_pod_security(rendered)
             check_rendered_routes(rendered, hostnames, app['metadata']['name'])
             command(schema_args, root, output)
             count += 1
@@ -496,9 +533,11 @@ def render(root, applications, version):
             if str(path.relative_to(root)) in rendered_paths:
                 continue
             output = command(['kubectl', 'kustomize', str(path)], root)
-            rendered = load_yaml(output)
+            rendered = list(expand_lists(load_yaml(output)))
             check_resources(rendered)
             parts = path.relative_to(root).parts
+            if parts[0] == 'apps':
+                check_pod_security(rendered)
             owner = parts[1] if len(parts) > 1 and parts[0] in ('apps', 'platform') else parts[0]
             check_rendered_routes(rendered, hostnames, owner, registered=False)
             command(schema_args, root, output)

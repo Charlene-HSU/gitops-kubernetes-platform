@@ -504,6 +504,8 @@ class TemplatesStayCompliant(unittest.TestCase):
             self.assertTrue((directory / f'{resource}.example').is_file(), resource)
         self.assertEqual(wave(self.fill('docs/templates/service/namespace.yaml.example')[0]), -1)
         v.check_resources(self.fill('docs/templates/service/deployment.yaml.example'))
+        v.check_pod_security(self.fill('docs/templates/service/deployment.yaml.example'))
+        v.check_pod_security(self.fill('docs/templates/service/namespace.yaml.example'))
 
 
 HOST_PLACEHOLDER = v.PLACEHOLDER_HOST
@@ -623,6 +625,9 @@ class NoSecretsInGit(unittest.TestCase):
     def test_k3s_config_disables_packaged_traefik(self):
         self.assertIn('traefik', load('bootstrap/k3s/config.yaml.example')[0]['disable'])
 
+    def test_k3s_config_encrypts_secrets_at_rest(self):
+        self.assertIs(load('bootstrap/k3s/config.yaml.example')[0].get('secrets-encryption'), True)
+
     def test_real_registry_and_kubeconfig_files_are_ignored(self):
         for path in ('bootstrap/k3s/registries.yaml', 'kubeconfig', 'id_ed25519', '.env'):
             with self.subTest(path=path):
@@ -723,6 +728,14 @@ class RenderPipelineSandbox(unittest.TestCase):
             'apps/web/ingress.yaml': self.INGRESS.format(name='mcp'),
             'apps/web/kustomization.yaml': self.WITH_COMPONENT.format(resources='  - ingress.yaml\n'),
         }, 'not its own')
+
+    def test_list_wrapped_mcp_route_is_rejected_after_render(self):
+        wrapped = ('apiVersion: v1\nkind: List\nitems:\n  - apiVersion: networking.k8s.io/v1\n    kind: Ingress\n'
+                   '    metadata:\n      name: mcp\n    spec:\n      rules:\n        - host: ' + v.PLACEHOLDER_HOST + '\n')
+        self.assert_render_fails({
+            'apps/shared/routes.yaml': wrapped,
+            'apps/mcp/kustomization.yaml': self.WITH_COMPONENT.format(resources='  - ../shared/routes.yaml\n'),
+        }, 'LAN-only')
 
     def test_ingress_without_component_keeps_placeholder_and_fails(self):
         self.assert_render_fails({

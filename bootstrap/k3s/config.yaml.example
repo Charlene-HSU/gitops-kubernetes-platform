@@ -3,5 +3,11 @@
 disable:
   - traefik
 write-kubeconfig-mode: "0600"
+# Encrypt Secrets in the datastore. Must be set before the first start: the
+# SQLite file is copied off-host by backups, and without this it holds every
+# Secret (including the Sealed Secrets private key) in plaintext. The key lives
+# in /var/lib/rancher/k3s/server/cred/encryption-config.json; back it up
+# separately from the datastore (see docs/host-maintenance.md).
+secrets-encryption: true
 # If remote API access is later approved, configure the stable address and
 # appropriate tls-san entries on the host. Never commit credentials here.

@@ -299,6 +299,7 @@ Confirm that the cluster can pull the image, then add the manifests under `apps/
 
 - The controller runs in `kube-system` as `sealed-secrets-controller`, matching `kubeseal` defaults, so no `--controller-namespace` or `--controller-name` flags are needed.
 - Seal values using the target cluster's public certificate. Under the default strict scope, the ciphertext is bound to the Secret name and namespace. Reseal before changing either.
+- K3s encrypts Secrets at rest (`secrets-encryption: true` in `bootstrap/k3s/config.yaml.example`, enforced by `install-k3s.sh`). Datastore backups are copied off-host; the encryption key is backed up separately, so a datastore copy alone exposes no Secret. Root on the host can still read both.
 - Commit SealedSecret ciphertext and references. Keep plaintext and base64-encoded Secret data, sealing private keys, credential-bearing kubeconfigs, server tokens, and registry tokens outside Git.
 - Keep sealing key backups in access-controlled storage and refresh them after key renewal. When recovering existing SealedSecrets in a rebuilt cluster, restore the corresponding keys and verify that the controller can recreate the Secrets. Verify through resource status and workload behavior without printing secret values.
 

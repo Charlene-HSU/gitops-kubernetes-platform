@@ -65,6 +65,7 @@ access controls, backup frequency, retention, RPO (acceptable data loss) and RTO
 | --- | --- |
 | SQLite datastore | `/var/lib/rancher/k3s/server/db/`; back up consistently while K3s is stopped in the procedure below |
 | Matching server token | `/var/lib/rancher/k3s/server/token`; protect with the datastore, never print it |
+| Secrets encryption key | `/var/lib/rancher/k3s/server/cred/encryption-config.json`; required to read any Secret after a restore. Store it separately from the datastore copy (a stolen datastore backup alone then exposes no Secret), protect it like the Sealed Secrets keys, never print it |
 | Host configuration | `/etc/rancher/k3s/config.yaml` and `registries.yaml`; the latter contains credentials |
 | Release and host inventory | K3s version, architecture, storage layout and required host setup facts |
 | Local persistent volumes | `/var/lib/rancher/k3s/storage/` plus any custom host paths; identify actual PVC/PV mappings and ownership |
@@ -116,7 +117,8 @@ and how Git/Argo CD will be kept from reconciling prematurely.
 2. Prepare a compatible Arch/K3s host with the documented configuration. Stop
    K3s before replacing datastore files. Preserve the failed state privately if
    needed for investigation; never restore over live database files.
-3. Restore the SQLite directory and matching server token, host configuration
+3. Restore the SQLite directory, matching server token, the secrets encryption
+   key (`server/cred/encryption-config.json`), host configuration
    and necessary storage metadata with correct ownership/permissions. Do not
    substitute a newly generated token for the one paired with the datastore.
 4. Restore service data with its own tested procedure. If rebuilding from Git

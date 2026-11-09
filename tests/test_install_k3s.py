@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'bootstrap/k3s/install-k3s.sh'
-CONFIG = 'disable:\n  - traefik\nwrite-kubeconfig-mode: "0600"\n'
+CONFIG = 'disable:\n  - traefik\nwrite-kubeconfig-mode: "0600"\nsecrets-encryption: true\n'
 
 
 class InstallK3sScript(unittest.TestCase):
@@ -77,7 +77,8 @@ class InstallK3sScript(unittest.TestCase):
         self.assertTrue(self.calls()[0].startswith('installer '))
 
     def test_config_must_disable_packaged_traefik(self):
-        for config in ('write-kubeconfig-mode: "0600"\n', 'disable:\n  - servicelb\n', None):
+        for config in ('write-kubeconfig-mode: "0600"\nsecrets-encryption: true\n',
+                       'disable:\n  - servicelb\nsecrets-encryption: true\n', None):
             with self.subTest(config=config):
                 if config is None:
                     self.config.unlink()
@@ -85,6 +86,16 @@ class InstallK3sScript(unittest.TestCase):
                     self.config.write_text(config)
                 result = self.run_script(str(self.installer))
                 self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.calls(), [])
+
+    def test_config_must_enable_secrets_encryption(self):
+        for config in ('disable:\n  - traefik\n', 'disable:\n  - traefik\nsecrets-encryption: false\n',
+                       'disable:\n  - traefik\n# secrets-encryption: true\n'):
+            with self.subTest(config=config):
+                self.config.write_text(config)
+                result = self.run_script(str(self.installer))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('secrets-encryption', result.stderr)
                 self.assertEqual(self.calls(), [])
 
     def test_requires_existing_installer_argument(self):
