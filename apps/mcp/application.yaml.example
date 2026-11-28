@@ -1,0 +1,37 @@
+# Draft. Move to applications/app-mcp.yaml only after the apps/mcp drafts are
+# active and pass rendering/schema validation.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mcp
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: mcp
+    app.kubernetes.io/part-of: gitops-kubernetes-platform
+    app.kubernetes.io/managed-by: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Charlene-HSU/gitops-kubernetes-platform.git
+    targetRevision: main
+    path: apps/mcp
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: mcp
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    # The service ships a SealedSecret, whose CRD may not exist on first sync.
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

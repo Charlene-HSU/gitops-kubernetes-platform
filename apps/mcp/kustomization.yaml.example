@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mcp
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  # Real kubeseal output for Secret mcp-credentials (strict scope, namespace mcp).
+  # The file does not exist yet; create it only from the target cluster's certificate.
+  - sealedsecret-mcp-credentials.yaml
+# No Ingress: MCP is LAN-only and its enforcement is undecided, so callers use
+# the Service from inside the cluster.
+labels:
+  - pairs:
+      app.kubernetes.io/name: mcp
+      app.kubernetes.io/part-of: gitops-kubernetes-platform
+      app.kubernetes.io/managed-by: argocd
+    includeSelectors: false
+    includeTemplates: true
+# prune is disabled, so ConfigMaps from earlier hashes stay in the cluster. This
+# annotation keeps them from marking the Application OutOfSync; clean them up
+# through the approved procedure in docs/troubleshooting.md.
+generatorOptions:
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+configMapGenerator:
+  - name: mcp-config
+    literals:
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8000
+      - MCP_TIMEZONE=Asia/Taipei
+      - MCP_LOG_LEVEL=INFO
