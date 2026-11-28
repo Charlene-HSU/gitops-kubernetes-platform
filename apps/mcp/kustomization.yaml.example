@@ -8,8 +8,7 @@ resources:
   # Real kubeseal output for Secret mcp-credentials (strict scope, namespace mcp).
   # The file does not exist yet; create it only from the target cluster's certificate.
   - sealedsecret-mcp-credentials.yaml
-# No Ingress: MCP is LAN-only and its enforcement is undecided, so callers use
-# the Service from inside the cluster.
+# No Ingress: the Discord bot calls MCP from inside the cluster.
 labels:
   - pairs:
       app.kubernetes.io/name: mcp
@@ -30,3 +29,5 @@ configMapGenerator:
       - MCP_PORT=8000
       - MCP_TIMEZONE=Asia/Taipei
       - MCP_LOG_LEVEL=INFO
+      # The Host header of http://mcp.mcp.svc.cluster.local/mcp.
+      - MCP_ALLOWED_HOSTS=mcp.mcp.svc.cluster.local

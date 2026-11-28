@@ -28,7 +28,7 @@ comes from `components/hostnames`).
 
 | Item | Contract |
 | --- | --- |
-| Image | `dist/` copied into an unprivileged static web server image; built by the site's CI. Registry pending |
+| Image | `dist/` copied into an unprivileged static web server image; built by the site's CI and published to `ghcr.io` |
 | Server behavior | Serve `$uri`, then `$uri/index.html`; otherwise `404.html` with status 404; never fall back to `/index.html`; serve `/.well-known/` |
 | Ports | `http` 8080, non-root |
 | Probes | readiness and liveness `GET /en/` |

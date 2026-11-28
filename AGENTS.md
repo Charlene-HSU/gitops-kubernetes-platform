@@ -80,8 +80,8 @@ Agents must not choose among these on their own (see [Agent rules](#agent-rules)
 | Area | Undecided |
 | --- | --- |
 | Argo CD self-management | Whether Argo CD manages its own installation through a child Application after bootstrap. The entry point itself is decided: app-of-apps. |
-| External access | Domain name; how the personal website is exposed to the internet (port forward, Cloudflare Tunnel, or another method) and its TLS; how MCP's LAN-only access is enforced. |
-| Image registry | Registry location, and whether to add a pull-through cache on the host to survive registry outages at deploy time. Authentication is decided: host-level `registries.yaml`. |
+| External access | Domain name; how the personal website is exposed to the internet (port forward, Cloudflare Tunnel, or another method) and its TLS; how MCP's LAN-only access would be enforced if MCP ever needs a route (not needed while its callers run in the cluster). |
+| Image registry | Whether to add a pull-through cache on the host to survive registry outages at deploy time. Location (`ghcr.io`) and authentication (host-level `registries.yaml`) are decided. |
 | CI | CI provider and which rendering checks run there. |
 | Image scanning | When Trivy runs, severity thresholds, exception handling, and whether scans gate releases. |
 | Monitoring | Prometheus and Grafana installation method, retention, and alert coverage. |
@@ -305,6 +305,7 @@ Confirm that the cluster can pull the image, then add the manifests under `apps/
 
 ### Image registry access
 
+- Service images are published to GitHub Container Registry, `ghcr.io/charlene-hsu/<image>`, by each service repository's own build. Private packages need a classic personal access token with only `read:packages`, entered on the host.
 - Registry credentials and mirrors live in `/etc/rancher/k3s/registries.yaml` on the host and apply to every pull on the node. Workloads do not use `imagePullSecrets`.
 - Git tracks only `bootstrap/k3s/registries.yaml.example`, with placeholders instead of credentials. Use a read-only pull token scoped to the needed repositories.
 - K3s reads the file at startup. Changing it requires `systemctl restart k3s`, which briefly interrupts the API server; ask first. Verify with a test pull or a Pod that uses a private image.
@@ -317,7 +318,7 @@ Decided exposure scope:
 | Service | Scope | Current state |
 | --- | --- | --- |
 | Personal website (`web`) | Public | Exposure method and TLS open |
-| MCP server (`mcp`) | LAN only | No enforcement mechanism chosen, so `scripts/validate.py` rejects any Ingress or IngressRoute under `apps/mcp/` |
+| MCP server (`mcp`) | Cluster-internal | No route. Its caller, the Discord bot, runs in K3s and uses the `mcp` Service. `scripts/validate.py` still rejects any route under `apps/mcp/`, because LAN-only enforcement is not chosen |
 | Argo CD UI, Grafana, Traefik dashboard | Operators only | No Ingress; use `kubectl port-forward` bound to localhost |
 
 Traefik serves every route on the same host ports 80/443 and selects by Host header. If those ports are ever reachable from the internet, a LAN-only route is reachable too unless something enforces the scope (a tunnel that forwards only public hostnames, an `IPAllowList` middleware with `externalTrafficPolicy: Local`, or a LAN-only entrypoint). Opening the host firewall or router to the internet is a host change that requires approval and its own review.

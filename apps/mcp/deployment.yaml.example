@@ -1,4 +1,5 @@
-# Draft. Replace the image with the published digest before activating.
+# Draft. Replace the image with ghcr.io/charlene-hsu/mcp-home@sha256:<digest>
+# from the MCP-arch image workflow before activating.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -15,7 +16,7 @@ spec:
         app.kubernetes.io/name: mcp
     spec:
       automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 30
+      terminationGracePeriodSeconds: 20
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -38,7 +39,6 @@ spec:
               cpu: 50m
               memory: 128Mi
             limits:
-              cpu: 500m
               memory: 256Mi
           # /healthz is process-level only and needs no token, so upstream API
           # outages do not cause restarts.
@@ -46,18 +46,18 @@ spec:
             httpGet:
               path: /healthz
               port: http
-            periodSeconds: 5
+            periodSeconds: 2
             failureThreshold: 30
           readinessProbe:
             httpGet:
               path: /healthz
               port: http
-            periodSeconds: 5
+            periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
-            periodSeconds: 10
+            periodSeconds: 30
             failureThreshold: 3
           securityContext:
             allowPrivilegeEscalation: false

@@ -122,6 +122,6 @@ python3 scripts/validate.py --render
 3. 依 [bootstrap 程序](bootstrap/README.md) 在 Arch 主機安裝 K3s 與 Argo CD，設定唯讀 Git 憑證，套用根 Application。
 4. 提供個人網頁、Discord Bot、MCP Server 的部署契約（映像檔、埠、健康檢查、設定與 Secret 名稱），再逐一上線。
 
-外部存取、registry 位置、CI、監控與掃描政策在各自實作前決定；完整清單以 [AGENTS.md](AGENTS.md#open-decisions) 為準。
+外部存取、CI、監控與掃描政策在各自實作前決定；完整清單以 [AGENTS.md](AGENTS.md#open-decisions) 為準。
 
 完整操作文件見 [文件索引](docs/README.md)。`.example` 檔案含待填資訊，不能直接註冊或部署。

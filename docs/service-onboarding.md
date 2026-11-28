@@ -23,8 +23,8 @@ Record these non-sensitive facts in `apps/<name>/README.md`:
 Do not create a Deployment for a guessed image or a dummy Secret to make the
 folder appear complete. The personal website contract is drafted in
 [apps/web/README.md](../apps/web/README.md); the MCP server has a reserved slot
-in [apps/mcp/README.md](../apps/mcp/README.md); the Discord Bot contract is
-still unknown. None is deployable yet.
+in [apps/mcp/README.md](../apps/mcp/README.md); the Discord Bot will run in K3s
+(its contract is still unknown). None is deployable yet.
 
 ## Prepare and review
 
