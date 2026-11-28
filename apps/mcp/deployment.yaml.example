@@ -1,5 +1,5 @@
-# Draft. Replace the image with ghcr.io/charlene-hsu/mcp-home@sha256:<digest>
-# from the MCP-arch image workflow before activating.
+# Draft. Image from MCP-arch commit 19e4c85 (image workflow run #1).
+# Update the digest when a newer image is published.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,7 +25,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mcp
-          image: REPLACE_IMAGE_WITH_DIGEST
+          image: ghcr.io/charlene-hsu/mcp-home@sha256:69407992262cf922b3c93e2f9a94fc28f9eb56a4493f5cbad5746de1d96323de
           ports:
             - name: http
               containerPort: 8000

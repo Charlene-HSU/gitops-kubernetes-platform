@@ -33,7 +33,7 @@ that project's `Dockerfile`.
 | --- | --- |
 | Source project / owner | `MCP-arch`; image build by its owner |
 | Application / namespace | `mcp` |
-| Image digest / architecture | `ghcr.io/charlene-hsu/mcp-home@sha256:…` (digest pending first build), `linux/amd64` |
+| Image digest / architecture | `ghcr.io/charlene-hsu/mcp-home@sha256:69407992262cf922b3c93e2f9a94fc28f9eb56a4493f5cbad5746de1d96323de` (MCP-arch `19e4c85`, workflow run #1), `linux/amd64`; pull not yet proven on the node |
 | Runtime / shutdown | Single uvicorn process; on SIGTERM it waits up to 10 s for in-flight requests; 20 s grace period |
 | Ports / callers / dependencies | Container port `http` 8000; Service port 80. Callers: Discord bot. Outbound HTTPS to Google APIs, `api.github.com`, `api.hackmd.io` |
 | Health checks | startup (every 2 s, up to 30), readiness (10 s) and liveness (30 s), all `GET /healthz`; process-level only, so an upstream outage does not restart the Pod |
@@ -56,9 +56,9 @@ host deployment at `http://127.0.0.1:8000/mcp`.
 ## Before turning the drafts into active files
 
 1. Install and verify the platform, including a real SealedSecret unseal.
-2. Run the MCP-arch image workflow; record the pushed digest. If the package is
-   private, add the `ghcr.io` pull token to the host `registries.yaml`.
-3. Replace `REPLACE_IMAGE_WITH_DIGEST` in `deployment.yaml.example`.
+2. If the `mcp-home` package is private, add the `ghcr.io` pull token to the
+   host `registries.yaml`.
+3. Confirm the digest in `deployment.yaml.example` is still the image to deploy.
 4. Seal `mcp-credentials` against the cluster certificate into
    `sealedsecret-mcp-credentials.yaml` (strict scope: name `mcp-credentials`,
    namespace `mcp`). Never commit the plaintext.
