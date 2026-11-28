@@ -26,14 +26,14 @@ manually), plus the items in [AGENTS.md](../AGENTS.md#open-decisions).
 | K3s | `v1.35.9+k3s1` | Pinned in `k3s/VERSION`; release confirmed on GitHub; not host-tested |
 | Kubernetes schema target | `1.35.9` | Derived from the K3s version by the validation script |
 | Argo CD | `v3.5.6` | Pinned in `argocd/kustomization.yaml`; not installed |
-| Traefik chart | `41.4.0` (Traefik `v3.7.12`) | Pinned in `applications/platform-traefik.yaml`; values keys checked upstream; not rendered locally |
-| Sealed Secrets chart | `2.20.0` (controller `0.40.0`) | Pinned in `applications/platform-sealed-secrets.yaml`; values keys checked upstream; not rendered locally |
+| Traefik chart | `41.4.0` (Traefik `v3.7.12`) | Pinned in `applications/platform-traefik.yaml`; values keys checked upstream; rendered and schema-validated locally 2026-11-28 |
+| Sealed Secrets chart | `2.20.0` (controller `0.40.0`) | Pinned in `applications/platform-sealed-secrets.yaml`; values keys checked upstream; rendered and schema-validated locally 2026-11-28 |
 | argocd CLI | `v3.5.6` | Match the server; not installed on the development machine |
 | kubeseal | `v0.40.0` | Match the controller; not installed |
-| kubectl | `v1.35.x` | Within one minor of the cluster; not installed on the development machine |
-| Helm | Any current v3 release | Only for local `helm template`; record the exact version when installed |
+| kubectl | `v1.35.x` | Within one minor of the cluster. The development machine has Arch's `1.37.2`, used only for `kubectl kustomize`; use `sudo k3s kubectl` for cluster commands |
+| Helm | `v4.3.0` | Only for local `helm template`; installed on the development machine (Arch package) |
 | yamllint | `1.37.1` | Pinned in `requirements-dev.txt`; not installed |
-| kubeconform | `v0.7.0` | Not installed |
+| kubeconform | `v0.7.0` | Installed on the development machine (Arch package) |
 | Python / PyYAML | 3.9+ / `6.0.3` | Available locally; pinned in `requirements-dev.txt` |
 
 Re-check every pin against its upstream releases page for support and security
@@ -63,8 +63,8 @@ sudo install -m 0600 bootstrap/k3s/config.yaml.example /etc/rancher/k3s/config.y
 sudo install -m 0600 bootstrap/k3s/registries.yaml.example /etc/rancher/k3s/registries.yaml
 ```
 
-The registry template is an empty mapping. Leave it empty for public pulls; once
-a private registry is chosen, enter a scoped read-only token **on the host only**.
+The registry template is an empty mapping. Leave it empty for public pulls; for
+private `ghcr.io` packages, enter a `read:packages` token **on the host only**.
 Do not print that file or copy its filled contents back to this repository.
 
 ## 2. Install the pinned K3s release
