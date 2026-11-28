@@ -4,7 +4,7 @@ Registered as `applications/platform-sealed-secrets.yaml`, wave `-1`.
 
 | Setting | Value |
 | --- | --- |
-| Chart | `sealed-secrets` `2.20.0` from `https://bitnami-labs.github.io/sealed-secrets` |
+| Chart | `sealed-secrets` `2.20.0` from `https://bitnami.github.io/sealed-secrets` |
 | Controller | `0.40.0` |
 | Namespace | `kube-system` (owned by K3s; no Namespace manifest here) |
 | Service name | `sealed-secrets-controller` (`fullnameOverride`), matching kubeseal defaults |
