@@ -42,12 +42,12 @@ and arm64). The deployed hostname comes from `components/hostnames`.
 
 ## Releasing a new site version
 
-1. Push to `main` in the site repository and wait for `deploy.yml` to publish
-   `ghcr.io/charlene-hsu/portfolio:<short-sha>`.
-2. Read its index digest (for example `crane digest` or `docker buildx imagetools inspect`).
-3. Update the `image:` line in `deployment.yaml` to `<short-sha>@sha256:<digest>`,
-   run the offline checks, commit `chore(web): deploy <short-sha>` and push.
+Automatic: the site's `deploy.yml` `release` job commits `chore(web): deploy <short-sha>`
+here after publishing the image, pinning `<short-sha>@sha256:<digest>` in
+`deployment.yaml` (it authenticates with the site repository secret `GITOPS_TOKEN`, a
+fine-grained token for this repository only, Contents read and write). Argo CD then
+rolls it out. Roll back with `git revert` of that commit.
 
-The canonical origin in `site.yaml` and the `web` hostname in
-`components/hostnames/hostnames.yaml` must name the same domain. Changing the
-domain therefore needs a site rebuild as well as the hostname change.
+By hand (if the secret is missing): read the index digest of
+`ghcr.io/charlene-hsu/portfolio:<short-sha>`, update the `image:` line, run the offline
+checks, commit `chore(web): deploy <short-sha>` and push.
