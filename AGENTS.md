@@ -4,7 +4,7 @@ Guidance for developers and AI coding agents working in this repository. This pr
 
 > Status: the project is in its initial phase. The layout and procedures below describe the target architecture. Add files and operational steps as each milestone lands.
 
-The platform layer is defined in Git: the Argo CD bootstrap source (`bootstrap/argocd/`), the root Application (`bootstrap/root-app.yaml`), and child Applications for Traefik and Sealed Secrets (`applications/`). Nothing has been installed on the host yet, and no service is registered under `apps/`. Files ending in `.example` are non-deployable templates and must never be included in an Application source. See [bootstrap/README.md](bootstrap/README.md) for the version inventory and [docs/README.md](docs/README.md) for runbooks.
+The platform layer is defined in Git: the Argo CD bootstrap source (`bootstrap/argocd/`), the root Application (`bootstrap/root-app.yaml`), and child Applications for Traefik and Sealed Secrets (`applications/`). Services registered under `apps/`: `web` (the personal website) and `cloudflared` (the Cloudflare Tunnel connector that publishes it). Files ending in `.example` are non-deployable templates and must never be included in an Application source. See [bootstrap/README.md](bootstrap/README.md) for the version inventory and [docs/README.md](docs/README.md) for runbooks.
 
 ## Agent rules
 
@@ -34,7 +34,7 @@ These rules apply to every task. When a rule conflicts with a task request, stop
 | GitOps | Git, Argo CD | Manage service deployments and platform settings through declarative Applications that track a designated Git source. |
 | Configuration | Kubernetes YAML, Kustomize, Helm | Use Kustomize for project-owned manifests. For third-party components, use upstream Helm charts through Argo CD multi-source Applications, with chart versions and values tracked in Git (see [Conventions](#conventions)). |
 | Secrets | Sealed Secrets, kubeseal | Store encrypted SealedSecret resources in Git. The controller creates the corresponding Kubernetes Secrets in the cluster. |
-| Service entry points | Kubernetes Service, Ingress, Traefik | One shared HTTP entry point. The K3s-packaged Traefik is disabled. Argo CD installs Traefik from the upstream Helm chart under `platform/traefik/`. Hostnames are centralized (see [Hostnames](#hostnames)); exposure scope is in [Network exposure](#network-exposure). The domain, public exposure method and TLS remain open. |
+| Service entry points | Kubernetes Service, Ingress, Traefik | One shared HTTP entry point. The K3s-packaged Traefik is disabled. Argo CD installs Traefik from the upstream Helm chart under `platform/traefik/`. Hostnames are centralized (see [Hostnames](#hostnames)); exposure scope is in [Network exposure](#network-exposure). Public traffic arrives through a Cloudflare Tunnel (`apps/cloudflared/`); TLS ends at Cloudflare. |
 | Monitoring | Prometheus, Grafana | Planned. Installation method, retention, and alert coverage remain open. |
 | Image scanning | Trivy | Planned. Scan timing, severity thresholds, and exception handling remain open. |
 | Network isolation | Kubernetes NetworkPolicy | Candidate. Review expected traffic and verify policy enforcement before deciding on isolation rules and additional controls. |
@@ -80,7 +80,7 @@ Agents must not choose among these on their own (see [Agent rules](#agent-rules)
 | Area | Undecided |
 | --- | --- |
 | Argo CD self-management | Whether Argo CD manages its own installation through a child Application after bootstrap. The entry point itself is decided: app-of-apps. |
-| External access | Domain name; how the personal website is exposed to the internet (port forward, Cloudflare Tunnel, or another method) and its TLS; how MCP's LAN-only access would be enforced if MCP ever needs a route (not needed while its callers run in the cluster). |
+| External access | How MCP's LAN-only access would be enforced if MCP ever needs a route (not needed while its callers run in the cluster). The website's domain and exposure are decided (see [Network exposure](#network-exposure)). |
 | Image registry | Whether to add a pull-through cache on the host to survive registry outages at deploy time. Location (`ghcr.io`) and authentication (host-level `registries.yaml`) are decided. |
 | CI | CI provider and which rendering checks run there. |
 | Image scanning | When Trivy runs, severity thresholds, exception handling, and whether scans gate releases. |
@@ -211,7 +211,7 @@ All Ingress hostnames live in `components/hostnames/hostnames.yaml`, one key per
 
 - Only `Ingress` may route traffic. `IngressRoute`, `IngressRouteTCP/UDP` and Gateway API routes (`HTTPRoute`, `GRPCRoute`, `TLSRoute`, `TCPRoute`, `UDPRoute`) are rejected in sources and in rendered output, because their hosts cannot come from the component.
 - Before rendering, an Ingress has exactly one rule with the placeholder host and no `defaultBackend`.
-- After rendering (`--render`), every route is checked against the Application (or `apps/<name>`/`platform/<name>` path) that produced it: its hosts must be that owner's own `hostnames.yaml` entry, catch-all rules are rejected, a LAN-only owner without enforcement may not render any route, and a registered Application must not use an undecided `.invalid` name. So `app-web` cannot be registered until the domain is chosen.
+- After rendering (`--render`), every route is checked against the Application (or `apps/<name>`/`platform/<name>` path) that produced it: its hosts must be that owner's own `hostnames.yaml` entry, catch-all rules are rejected, a LAN-only owner without enforcement may not render any route, and a registered Application must not use an undecided `.invalid` name.
 - `hostnames.yaml` keys must each have exactly one replacement targeting the Ingress of the same name.
 - Helm charts keep their bundled Ingress/IngressRoute disabled. A chart-based component that needs a route adds an Ingress under `platform/<component>/extra/` with the same placeholder mechanism.
 
@@ -317,7 +317,7 @@ Decided exposure scope:
 
 | Service | Scope | Current state |
 | --- | --- | --- |
-| Personal website (`web`) | Public | Exposure method and TLS open |
+| Personal website (`web`) | Public | `wowkfccc.link` through a Cloudflare Tunnel (decided 2026-12-01). `cloudflared` runs in K3s with a remotely managed tunnel; its token is the SealedSecret `cloudflared-tunnel`. The tunnel's public hostnames are set in the Cloudflare dashboard and point at `http://traefik.traefik.svc.cluster.local:80`; TLS ends at Cloudflare. No router port is opened |
 | MCP server (`mcp`) | Cluster-internal | No route. Its caller, the Discord bot, runs in K3s and uses the `mcp` Service. `scripts/validate.py` still rejects any route under `apps/mcp/`, because LAN-only enforcement is not chosen |
 | Argo CD UI, Grafana, Traefik dashboard | Operators only | No Ingress; use `kubectl port-forward` bound to localhost |
 

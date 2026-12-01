@@ -28,7 +28,7 @@ Git main ──→ Argo CD root Application
                          └─ 個人網頁 / Discord Bot / MCP Server
 
 LAN 用戶端 ──→ 主機 80 / 443 ──→ ServiceLB ──→ Traefik ──→ Service / Pod
-網際網路 ──→（公開方式待定，只轉送個人網頁）──→ Traefik ──→ web
+網際網路 ──→（Cloudflare Tunnel，只轉送 wowkfccc.link）──→ Traefik ──→ web
 管理介面（Argo CD UI 等）──→ 只用 kubectl port-forward
 ```
 
@@ -72,7 +72,7 @@ LAN 用戶端 ──→ 主機 80 / 443 ──→ ServiceLB ──→ Traefik �
 | [platform/traefik/](platform/traefik/README.md) | Traefik Helm values 與 namespace | 已完成；未渲染或安裝 |
 | [platform/sealed-secrets/](platform/sealed-secrets/README.md) | Sealed Secrets Helm values | 已完成；未渲染或安裝 |
 | [components/hostnames/](components/hostnames/README.md) | 所有 Ingress hostname 集中設定 | 已建立；網域待定 |
-| [apps/](apps/README.md) | 個別服務部署設定 | 已預留 `web`（個人網頁）、`mcp`（僅區網）；尚無 manifests |
+| [apps/](apps/README.md) | 個別服務部署設定 | `web`（個人網頁，wowkfccc.link）、`cloudflared`（Cloudflare Tunnel）；`mcp`（僅區網）仍為草稿 |
 | [docs/templates/](docs/templates/README.md) | 不會自動部署的服務與 Application 範本 | 已建立 |
 | [scripts/](scripts/README.md) | 本機結構檢查與渲染／schema 驗證入口 | 已建立並附回歸測試 |
 
