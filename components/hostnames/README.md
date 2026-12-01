@@ -5,7 +5,7 @@ write a real hostname in their own `ingress.yaml`.
 
 | Key | Service | Exposure |
 | --- | --- | --- |
-| `web` | personal website (`apps/web/`) | public; method pending |
+| `web` | personal website (`apps/web/`) | public; Cloudflare Tunnel (`apps/cloudflared/`) |
 | `mcp` | MCP server (`apps/mcp/`) | LAN only; enforcement pending |
 
 ## Adding a service hostname

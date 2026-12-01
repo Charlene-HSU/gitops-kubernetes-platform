@@ -745,6 +745,10 @@ class RenderPipelineSandbox(unittest.TestCase):
 
     def test_prepared_web_ingress_renders_but_cannot_be_registered(self):
         root = self.copy_repo()
+        # Simulate a service whose domain is still undecided, whatever web uses today.
+        hostnames = root / v.HOSTNAMES
+        hostnames.write_text(re.sub(r'(?m)^  web: .*$', '  web: www.example.invalid', hostnames.read_text()))
+        (root / 'applications/app-web.yaml').unlink(missing_ok=True)
         self.write(root, {
             'apps/web/ingress.yaml': self.INGRESS.format(name='web'),
             'apps/web/kustomization.yaml': self.WITH_COMPONENT.format(resources='  - ingress.yaml\n'),

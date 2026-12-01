@@ -1,6 +1,6 @@
 # Service deployments
 
-No service is registered yet. Source code and image builds belong to each
+Registered: `web` and `cloudflared`. Source code and image builds belong to each
 service's own repository. This directory holds deployment contracts only.
 
 Use the [service onboarding runbook](../docs/service-onboarding.md) and
