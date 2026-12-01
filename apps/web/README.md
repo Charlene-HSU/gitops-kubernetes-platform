@@ -8,8 +8,8 @@ The name `web` is reused for namespace, Deployment, Service, Ingress and the
 
 ## Facts from the source project
 
-Source: local checkout `~/GitHub/charlene-hsu.github.io`, remote
-`https://github.com/Charlene-HSU/charlene-hsu.github.io.git`. Its `deploy.yml`
+Source: repository `https://github.com/Charlene-HSU/Personal-Website.git`
+(renamed from `charlene-hsu.github.io` on 2026-12-01). Its `deploy.yml`
 builds `dist/` into an `nginx-unprivileged` image on every push to `main` and
 publishes `ghcr.io/charlene-hsu/portfolio:<short-sha>` (public package, amd64
 and arm64). The deployed hostname comes from `components/hostnames`.
