@@ -1,9 +1,5 @@
 # 使用 GitOps 製作自己的 Kubernetes 服務平台
 
-- 姓名：許紀帆
-- 學號：415570494
-- 目前進度：平台層（Argo CD、Traefik、Sealed Secrets）已在 Git 中定義完成，等待主機安裝與驗收。
-
 ## 專案目標
 
 在專用、持續開機的 Arch Linux 主機上執行單節點 K3s，透過 Argo CD 將 Git 中的宣告式設定同步到叢集。平台預計承載個人網頁、Discord Bot 與 MCP Server，並保留擴充其他服務的空間。
