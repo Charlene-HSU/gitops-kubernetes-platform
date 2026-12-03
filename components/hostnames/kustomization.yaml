@@ -23,6 +23,26 @@ replacements:
   - source:
       kind: ConfigMap
       name: hostnames
+      fieldPath: data.status
+    targets:
+      - select:
+          kind: Ingress
+          name: status
+        fieldPaths:
+          - spec.rules.0.host
+  - source:
+      kind: ConfigMap
+      name: hostnames
+      fieldPath: data.status-ops
+    targets:
+      - select:
+          kind: Ingress
+          name: status-ops
+        fieldPaths:
+          - spec.rules.0.host
+  - source:
+      kind: ConfigMap
+      name: hostnames
       fieldPath: data.mcp
     targets:
       - select:

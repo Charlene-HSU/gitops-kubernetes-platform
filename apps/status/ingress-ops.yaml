@@ -1,0 +1,29 @@
+# Internal dashboard. The host is filled from components/hostnames (key status-ops).
+# Cloudflare Access guards the hostname at the edge, and internal-api verifies the
+# Access JWT itself, so a request that bypasses the edge still gets 401.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: status-ops
+  labels:
+    app.kubernetes.io/name: status-ops
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: hostname.set-by-components-hostnames.invalid
+      http:
+        paths:
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: status-internal-api
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: status-ops
+                port:
+                  name: http

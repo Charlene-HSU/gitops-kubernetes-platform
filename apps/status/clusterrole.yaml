@@ -1,0 +1,18 @@
+# Read-only cluster view for the collector: informers on nodes, pods, events and
+# workloads, plus metrics-server node readings. No access to Secrets or ConfigMaps.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: status-collector
+  labels:
+    app.kubernetes.io/name: status-collector
+rules:
+  - apiGroups: [""]
+    resources: [nodes, pods, events]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes]
+    verbs: [list]

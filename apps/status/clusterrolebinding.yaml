@@ -1,0 +1,14 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: status-collector
+  labels:
+    app.kubernetes.io/name: status-collector
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: status-collector
+subjects:
+  - kind: ServiceAccount
+    name: status-collector
+    namespace: status

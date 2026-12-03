@@ -11,5 +11,9 @@ metadata:
 data:
   # Public personal website, published through the Cloudflare Tunnel (2026-12-01).
   web: wowkfccc.link
+  # Public status page, published through the Cloudflare Tunnel (2026-12-03).
+  status: status.wowkfccc.link
+  # Internal status dashboard; Cloudflare Access in front, through the same tunnel.
+  status-ops: ops.wowkfccc.link
   # LAN-only MCP server. Domain and LAN-only enforcement not chosen yet.
   mcp: mcp.lan.example.invalid

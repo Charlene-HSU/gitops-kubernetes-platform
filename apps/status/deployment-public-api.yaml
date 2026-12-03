@@ -1,0 +1,76 @@
+# Public API: aggregated status only, read from the shared SQLite file.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: status-public-api
+  labels:
+    app.kubernetes.io/name: status-public-api
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: status-public-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: status-public-api
+    spec:
+      serviceAccountName: status-api
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: public-api
+          image: ghcr.io/charlene-hsu/status-backend:3260d6f083d0e5a373335130fdebbb0422db295d
+          args:
+            - --role=public-api
+            - --listen=:8081
+            - --db=/data/status.db
+            - --services=/config/services.yaml
+            - --production
+          ports:
+            - name: http
+              containerPort: 8081
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: status-data
+        - name: config
+          configMap:
+            name: status-services

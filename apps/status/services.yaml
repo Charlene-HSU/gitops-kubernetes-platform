@@ -1,0 +1,25 @@
+# Logical services shown by the status page (Status-Web services.yaml format).
+# Public names only: the public API never returns namespaces, workload names or targets.
+groups:
+  - id: web
+    name: {en: Web, zh-TW: 網站}
+services:
+  - id: website
+    group: web
+    name: {en: Website, zh-TW: 個人網站}
+    public: true
+    workloads:
+      - {kind: Deployment, namespace: web, name: web}
+    checks:
+      - id: website-http
+        name: {en: Website HTTP, zh-TW: 網站 HTTP}
+        type: http
+        target: http://web.web.svc.cluster.local/en/
+        intervalSeconds: 30
+        timeoutSeconds: 5
+  - id: tunnel
+    group: web
+    name: {en: Cloudflare Tunnel, zh-TW: Cloudflare 通道}
+    public: true
+    workloads:
+      - {kind: Deployment, namespace: cloudflared, name: cloudflared}

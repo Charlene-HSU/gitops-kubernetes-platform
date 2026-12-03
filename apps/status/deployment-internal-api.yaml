@@ -1,0 +1,93 @@
+# Internal API: live cluster details, incident writes and SSE. Verifies the Cloudflare
+# Access JWT on every request; settings come from the SealedSecret status-access.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: status-internal-api
+  labels:
+    app.kubernetes.io/name: status-internal-api
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: status-internal-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: status-internal-api
+    spec:
+      serviceAccountName: status-api
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: internal-api
+          image: ghcr.io/charlene-hsu/status-backend:3260d6f083d0e5a373335130fdebbb0422db295d
+          args:
+            - --role=internal-api
+            - --auth=access
+            - --listen=:8082
+            - --db=/data/status.db
+            - --services=/config/services.yaml
+            - --production
+          env:
+            - name: CF_ACCESS_TEAM_DOMAIN
+              valueFrom:
+                secretKeyRef:
+                  name: status-access
+                  key: team-domain
+            - name: CF_ACCESS_AUD
+              valueFrom:
+                secretKeyRef:
+                  name: status-access
+                  key: aud
+            - name: ALLOWED_EMAILS
+              valueFrom:
+                secretKeyRef:
+                  name: status-access
+                  key: allowed-emails
+          ports:
+            - name: http
+              containerPort: 8082
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          # No unauthenticated health endpoint: every HTTP request needs an Access JWT.
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: status-data
+        - name: config
+          configMap:
+            name: status-services

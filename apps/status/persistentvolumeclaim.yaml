@@ -1,0 +1,16 @@
+# One SQLite file shared by the collector and both APIs. ReadWriteOnce is enough on
+# the single node: every Pod that mounts it runs there. Treated as disposable for now
+# (decided 2026-12-03): losing it loses uptime history and incidents; see README.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: status-data
+  labels:
+    app.kubernetes.io/name: status-data
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi

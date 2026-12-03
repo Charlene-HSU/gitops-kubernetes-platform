@@ -6,6 +6,8 @@ write a real hostname in their own `ingress.yaml`.
 | Key | Service | Exposure |
 | --- | --- | --- |
 | `web` | personal website (`apps/web/`) | public; Cloudflare Tunnel (`apps/cloudflared/`) |
+| `status` | public status page (`apps/status/`) | public; Cloudflare Tunnel |
+| `status-ops` | internal status dashboard (`apps/status/`) | Cloudflare Access in front; Cloudflare Tunnel |
 | `mcp` | MCP server (`apps/mcp/`) | LAN only; enforcement pending |
 
 A service owns the key equal to its name and any `<name>-<suffix>` keys, so one
