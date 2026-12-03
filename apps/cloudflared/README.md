@@ -21,10 +21,14 @@ a router port. Decided 2026-12-01.
 ## Creating the tunnel and sealing its token
 
 1. Cloudflare dashboard → Zero Trust → Networks → Tunnels → *Create a tunnel*
-   → Cloudflared, name it `k3s`. Copy the token shown in the install command
-   (the long string after `--token`). Skip the connector install step.
-2. In the tunnel's *Public Hostname* tab add `wowkfccc.link`, path empty,
-   service `HTTP` → `traefik.traefik.svc.cluster.local:80`. The dashboard creates
+   → Cloudflared. The existing tunnel is named `personal web`; this connector
+   runs its token, so every public hostname must be added to that tunnel. A
+   hostname routed to another tunnel returns error 1033. Copy the token shown in
+   the install command (the long string after `--token`). Skip the connector
+   install step.
+2. In the tunnel's *Published application routes* (formerly *Public Hostname*)
+   tab add `wowkfccc.link`, `status.wowkfccc.link` and `ops.wowkfccc.link`, path
+   empty, service `http://traefik.traefik.svc.cluster.local:80`. The dashboard creates
    the proxied DNS record. Remove any old A/CNAME record for the apex first.
 3. Seal the token on a machine with cluster access (the controller must be
    running), without leaving it in shell history:
