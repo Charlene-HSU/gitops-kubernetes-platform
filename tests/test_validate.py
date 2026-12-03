@@ -237,6 +237,21 @@ class ValidationTests(unittest.TestCase):
         # Unregistered paths may be prepared before the domain is chosen.
         v.check_rendered_routes([self.ingress('draft.example.invalid')], hostnames, 'draft', registered=False)
 
+    def test_service_owns_its_suffixed_hostname_keys(self):
+        hostnames = {'status': 'status.example.com', 'status-ops': 'ops.example.com',
+                     'statusx': 'x.example.com', 'web': 'www.example.com'}
+        v.check_rendered_routes([self.ingress('status.example.com'), self.ingress('ops.example.com')],
+                                hostnames, 'status')
+        cases = [
+            (self.ingress('x.example.com'), 'status'),  # a longer name without a dash is another service
+            (self.ingress('www.example.com'), 'status'),
+            (self.ingress('ops.example.com'), 'web'),
+        ]
+        for doc, owner in cases:
+            with self.subTest(owner=owner, host=doc['spec']['rules'][0]['host']):
+                with self.assertRaisesRegex(v.Invalid, 'not its own'):
+                    v.check_rendered_routes([doc], hostnames, owner)
+
     def test_malformed_routes_raise_invalid_not_crash(self):
         for spec in ([], {'rules': ['x']}, {'rules': [{'host': v.PLACEHOLDER_HOST}], 'tls': ['host']}):
             with self.subTest(spec=spec):

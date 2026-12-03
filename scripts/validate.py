@@ -247,9 +247,16 @@ def check_source_route(doc):
         raise Invalid(f'Ingress hosts must be {PLACEHOLDER_HOST}; set real names in {HOSTNAMES}')
 
 
-def check_rendered_routes(docs, hostnames, owner, registered=True):
-    """After rendering: routes of `owner` (the service/Application) may only use its own hostname.
+def owned_hostnames(hostnames, owner):
+    """Hostnames `owner` may route: its own key plus keys named `<owner>-<suffix>`."""
+    return {host for key, host in hostnames.items() if key == owner or key.startswith(f'{owner}-')}
 
+
+def check_rendered_routes(docs, hostnames, owner, registered=True):
+    """After rendering: routes of `owner` (the service/Application) may only use its own hostnames.
+
+    A service owns the hostnames key equal to its name and any `<name>-<suffix>` keys,
+    so one Application can serve several hosts (status and status-ops, for example).
     A registered (deployable) source must not use an undecided .invalid name; an
     unregistered path being prepared may, so manifests can be written before the domain.
     """
@@ -259,16 +266,16 @@ def check_rendered_routes(docs, hostnames, owner, registered=True):
         check_route_kind(doc)
         if owner in LAN_ONLY_UNENFORCED:
             raise Invalid(f'{owner} is LAN-only and its enforcement is undecided; it must not render any route')
-        expected = hostnames.get(owner)
+        expected = owned_hostnames(hostnames, owner)
         for host in ingress_hosts(doc):
             if host is None:
                 raise Invalid('Ingress has a catch-all rule or defaultBackend without a host')
             if host == PLACEHOLDER_HOST:
                 raise Invalid('Ingress kept the placeholder host; include components/hostnames '
                               'and name the Ingress after its hostnames key')
-            if expected is None:
+            if not expected:
                 raise Invalid(f'{owner} has no key in {HOSTNAMES}, so it may not render routes')
-            if host != expected:
+            if host not in expected:
                 raise Invalid(f'{owner} routes a host that is not its own {HOSTNAMES} entry')
             if registered and host.endswith('.invalid'):
                 raise Invalid('Ingress uses an undecided .invalid hostname; choose the domain first')

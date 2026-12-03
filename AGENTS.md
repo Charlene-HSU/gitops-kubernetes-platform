@@ -205,13 +205,13 @@ syncPolicy:
 
 ### Hostnames
 
-All Ingress hostnames live in `components/hostnames/hostnames.yaml`, one key per service. A service Ingress uses the placeholder host `hostname.set-by-components-hostnames.invalid` and includes `../../components/hostnames` under `components:`; a Kustomize replacement fills in the real value. Never write a real hostname in any manifest, Helm values file or template outside that component (Markdown may mention current URLs). Each Ingress has exactly one rule and is named after its hostnames key.
+All Ingress hostnames live in `components/hostnames/hostnames.yaml`, one key per host. A service owns the key equal to its name and any `<name>-<suffix>` keys (for a second host, such as `status-ops`). A service Ingress uses the placeholder host `hostname.set-by-components-hostnames.invalid` and includes `../../components/hostnames` under `components:`; a Kustomize replacement fills in the real value. Never write a real hostname in any manifest, Helm values file or template outside that component (Markdown may mention current URLs). Each Ingress has exactly one rule and is named after its hostnames key.
 
 `scripts/validate.py` enforces this:
 
 - Only `Ingress` may route traffic. `IngressRoute`, `IngressRouteTCP/UDP` and Gateway API routes (`HTTPRoute`, `GRPCRoute`, `TLSRoute`, `TCPRoute`, `UDPRoute`) are rejected in sources and in rendered output, because their hosts cannot come from the component.
 - Before rendering, an Ingress has exactly one rule with the placeholder host and no `defaultBackend`.
-- After rendering (`--render`), every route is checked against the Application (or `apps/<name>`/`platform/<name>` path) that produced it: its hosts must be that owner's own `hostnames.yaml` entry, catch-all rules are rejected, a LAN-only owner without enforcement may not render any route, and a registered Application must not use an undecided `.invalid` name.
+- After rendering (`--render`), every route is checked against the Application (or `apps/<name>`/`platform/<name>` path) that produced it: its hosts must be among that owner's own `hostnames.yaml` entries, catch-all rules are rejected, a LAN-only owner without enforcement may not render any route, and a registered Application must not use an undecided `.invalid` name.
 - `hostnames.yaml` keys must each have exactly one replacement targeting the Ingress of the same name.
 - Helm charts keep their bundled Ingress/IngressRoute disabled. A chart-based component that needs a route adds an Ingress under `platform/<component>/extra/` with the same placeholder mechanism.
 
