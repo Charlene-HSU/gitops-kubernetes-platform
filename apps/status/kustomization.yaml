@@ -2,46 +2,50 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: status
 resources:
-  - namespace.yaml
-  - sealedsecret-status-access.yaml
-  - serviceaccount-collector.yaml
-  - serviceaccount-api.yaml
-  - clusterrole.yaml
-  - clusterrolebinding.yaml
-  - persistentvolumeclaim.yaml
-  - deployment-collector.yaml
-  - deployment-public-api.yaml
-  - deployment-internal-api.yaml
-  - deployment-web.yaml
-  - deployment-ops.yaml
-  - service.yaml
-  - service-status-public-api.yaml
-  - service-status-ops.yaml
-  - service-status-internal-api.yaml
-  - ingress.yaml
-  - ingress-ops.yaml
+- namespace.yaml
+- sealedsecret-status-access.yaml
+- serviceaccount-collector.yaml
+- serviceaccount-api.yaml
+- clusterrole.yaml
+- clusterrolebinding.yaml
+- persistentvolumeclaim.yaml
+- deployment-collector.yaml
+- deployment-public-api.yaml
+- deployment-internal-api.yaml
+- deployment-web.yaml
+- deployment-ops.yaml
+- service.yaml
+- service-status-public-api.yaml
+- service-status-ops.yaml
+- service-status-internal-api.yaml
+- ingress.yaml
+- ingress-ops.yaml
 components:
-  - ../../components/hostnames
+- ../../components/hostnames
 configMapGenerator:
-  - name: status-services
-    files:
-      - services.yaml
+- files:
+  - services.yaml
+  name: status-services
 generatorOptions:
   annotations:
     argocd.argoproj.io/compare-options: IgnoreExtraneous
 labels:
-  - pairs:
-      app.kubernetes.io/part-of: gitops-kubernetes-platform
-      app.kubernetes.io/managed-by: argocd
-    includeSelectors: false
-    includeTemplates: true
+- includeTemplates: true
+  pairs:
+    app.kubernetes.io/managed-by: argocd
+    app.kubernetes.io/part-of: gitops-kubernetes-platform
 # Status-Web CI rewrites these entries with `kustomize edit set image` (tag and digest)
 # after each release on its main branch.
 images:
-  - name: ghcr.io/charlene-hsu/status-backend
-    newTag: 3260d6f083d0e5a373335130fdebbb0422db295d
-    digest: sha256:32842de37635b399941dde1ae346adefe7262668a29ba93af6fea8f1e0054eff
-  - name: ghcr.io/charlene-hsu/status-public
-    newTag: 3260d6f083d0e5a373335130fdebbb0422db295d
-  - name: ghcr.io/charlene-hsu/status-internal
-    newTag: 3260d6f083d0e5a373335130fdebbb0422db295d
+- digest: sha256:f4786decea548ed17f3aa7c83c5e5d3b7386f2948fe3c515a8bbb3f6e5c7214e
+  name: ghcr.io/charlene-hsu/status-backend
+  newName: ghcr.io/charlene-hsu/status-backend
+  newTag: 56951de0684f68f6bf449b28bb6be68cf68a1b49
+- digest: sha256:958adb07b89f340dad59607684bee646b982590c87b66992dc11a84b9b4e83cc
+  name: ghcr.io/charlene-hsu/status-internal
+  newName: ghcr.io/charlene-hsu/status-internal
+  newTag: 56951de0684f68f6bf449b28bb6be68cf68a1b49
+- digest: sha256:58d1e709f0eb4f94a67a60f8a3be66ae15cf4d7a51961c7fa902d8061ad897ae
+  name: ghcr.io/charlene-hsu/status-public
+  newName: ghcr.io/charlene-hsu/status-public
+  newTag: 56951de0684f68f6bf449b28bb6be68cf68a1b49
