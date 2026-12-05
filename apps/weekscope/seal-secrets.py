@@ -44,7 +44,12 @@ def ask(key: str) -> str:
             handle.write(value + '\n')
         print(f'  generated; saved once to {KEY_FILE} (mode 0600). Back it up, then delete it.')
     if not value:
-        sys.exit(f'{key} must not be empty')
+        sys.exit(f'{key} must not be empty (nothing is echoed while pasting; paste once, then press Enter)')
+    # R2 S3 credentials: 32-character access key ID, 64-character secret.
+    expected = {'access-key-id': 32, 'secret-access-key': 64}.get(key)
+    if expected and len(value) != expected:
+        sys.exit(f'{key} should be {expected} characters, got {len(value)}; copy it again from the R2 token page')
+    print(f'  received {len(value)} characters')
     return value
 
 
