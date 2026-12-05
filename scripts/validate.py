@@ -133,9 +133,14 @@ def check_pod_security(documents):
 
 def check_resources(documents):
     for doc in documents:
+        # A CRD's openAPIV3Schema describes fields such as imagePullSecrets and image;
+        # it does not set them, so only object-level rules apply to it.
+        schema_only = isinstance(doc, dict) and doc.get('kind') == 'CustomResourceDefinition'
         for item in walk(doc):
             if item.get('kind') == 'Secret' and (item.get('data') or item.get('stringData')):
                 raise Invalid('Secret data is forbidden; commit SealedSecrets instead')
+            if schema_only:
+                continue
             if 'imagePullSecrets' in item:
                 raise Invalid('use host registries.yaml instead of imagePullSecrets')
             if 'image' in item and isinstance(item['image'], str) and not image_pinned(item['image']):

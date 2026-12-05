@@ -35,6 +35,13 @@ class ValidationTests(unittest.TestCase):
                     v.check_resources([value])
                 self.assertNotIn('DO_NOT_ECHO', str(caught.exception))
 
+    def test_crd_schema_describing_pull_secrets_is_allowed(self):
+        crd = {'kind': 'CustomResourceDefinition', 'spec': {'versions': [{'schema': {'openAPIV3Schema': {
+            'properties': {'imagePullSecrets': {'type': 'array'}, 'image': {'type': 'string'}}}}}]}}
+        v.check_resources([crd])
+        with self.assertRaises(v.Invalid):
+            v.check_resources([{**crd, 'kind': 'Deployment'}])
+
     def test_registry_port_is_not_mistaken_for_image_tag(self):
         self.assertFalse(v.image_pinned('registry.invalid:5000/demo'))
         self.assertFalse(v.image_pinned('registry.invalid:5000/demo:latest'))
