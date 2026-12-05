@@ -1,0 +1,33 @@
+# Values for upstream chart cert-manager v1.21.3, pinned in
+# applications/platform-cert-manager.yaml. Keys checked against
+# https://github.com/cert-manager/cert-manager/blob/v1.21.3/deploy/charts/cert-manager/values.yaml
+#
+# Only consumer so far: the Barman Cloud Plugin (platform/barman-cloud), which uses a
+# self-signed Issuer for mTLS between the CloudNativePG operator and the plugin.
+crds:
+  enabled: true
+  # Keep CRDs (and so every Certificate) if the release is ever removed.
+  keep: true
+# Helm post-install hook; Argo CD health checks already gate the next wave.
+startupapicheck:
+  enabled: false
+resources:
+  requests:
+    cpu: 10m
+    memory: 48Mi
+  limits:
+    memory: 192Mi
+webhook:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      memory: 96Mi
+cainjector:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 192Mi

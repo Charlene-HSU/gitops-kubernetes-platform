@@ -28,6 +28,9 @@ manually), plus the items in [AGENTS.md](../AGENTS.md#open-decisions).
 | Argo CD | `v3.5.6` | Pinned in `argocd/kustomization.yaml`; not installed |
 | Traefik chart | `41.4.0` (Traefik `v3.7.12`) | Pinned in `applications/platform-traefik.yaml`; values keys checked upstream; rendered and schema-validated locally 2026-11-28 |
 | Sealed Secrets chart | `2.20.0` (controller `0.40.0`) | Pinned in `applications/platform-sealed-secrets.yaml`; values keys checked upstream; rendered and schema-validated locally 2026-11-28 |
+| cert-manager chart | `v1.21.3` | Pinned in `applications/platform-cert-manager.yaml`; values keys checked upstream; rendered and schema-validated locally 2026-12-05 |
+| CloudNativePG chart | `0.29.2` (operator `1.30.2`, PostgreSQL `18.7`) | Pinned in `applications/platform-cloudnative-pg.yaml`; values keys checked upstream; rendered and schema-validated locally 2026-12-05 |
+| Barman Cloud Plugin chart | `0.9.0` (plugin `v0.16.0`) | Pinned in `applications/platform-cloudnative-pg.yaml` (second source); requires CloudNativePG 1.30+ in the same namespace and cert-manager; rendered and schema-validated locally 2026-12-05 |
 | argocd CLI | `v3.5.6` | Match the server; not installed on the development machine |
 | kubeseal | `v0.40.0` | Match the controller; not installed |
 | kubectl | `v1.35.x` | Within one minor of the cluster. The development machine has Arch's `1.37.2`, used only for `kubectl kustomize`; use `sudo k3s kubectl` for cluster commands |

@@ -35,6 +35,7 @@ These rules apply to every task. When a rule conflicts with a task request, stop
 | Configuration | Kubernetes YAML, Kustomize, Helm | Use Kustomize for project-owned manifests. For third-party components, use upstream Helm charts through Argo CD multi-source Applications, with chart versions and values tracked in Git (see [Conventions](#conventions)). |
 | Secrets | Sealed Secrets, kubeseal | Store encrypted SealedSecret resources in Git. The controller creates the corresponding Kubernetes Secrets in the cluster. |
 | Service entry points | Kubernetes Service, Ingress, Traefik | One shared HTTP entry point. The K3s-packaged Traefik is disabled. Argo CD installs Traefik from the upstream Helm chart under `platform/traefik/`. Hostnames are centralized (see [Hostnames](#hostnames)); exposure scope is in [Network exposure](#network-exposure). Public traffic arrives through a Cloudflare Tunnel (`apps/cloudflared/`); TLS ends at Cloudflare. |
+| Databases | CloudNativePG, Barman Cloud Plugin, cert-manager | PostgreSQL clusters run in their service's namespace (`apps/<name>/cluster.yaml`). Every cluster archives WAL and daily base backups to off-host object storage (Cloudflare R2) through the plugin; cert-manager issues the plugin's mTLS certificates (decided 2026-12-05). |
 | Monitoring | Prometheus, Grafana | Planned. Installation method, retention, and alert coverage remain open. |
 | Image scanning | Trivy | Planned. Scan timing, severity thresholds, and exception handling remain open. |
 | Network isolation | Kubernetes NetworkPolicy | Candidate. Review expected traffic and verify policy enforcement before deciding on isolation rules and additional controls. |
@@ -70,6 +71,9 @@ Current pins (not yet installed or host-tested; the full inventory is in [bootst
 | Argo CD | `v3.5.6` | `bootstrap/argocd/kustomization.yaml` |
 | Traefik chart | `41.4.0` | `applications/platform-traefik.yaml` |
 | Sealed Secrets chart | `2.20.0` (controller `0.40.0`) | `applications/platform-sealed-secrets.yaml` |
+| cert-manager chart | `v1.21.3` | `applications/platform-cert-manager.yaml` |
+| CloudNativePG chart | `0.29.2` (operator `1.30.2`) | `applications/platform-cloudnative-pg.yaml` |
+| Barman Cloud Plugin chart | `0.9.0` (plugin `v0.16.0`) | `applications/platform-cloudnative-pg.yaml` (second source) |
 
 Before the first install, re-check each pin against its upstream releases page for support and security status.
 
@@ -268,8 +272,8 @@ Use the `argocd.argoproj.io/sync-wave` annotation. Lower waves sync first, and A
 
 | Wave | Contents |
 | --- | --- |
-| `-1` | Platform prerequisites that provide CRDs or admission others depend on: Sealed Secrets, Traefik. |
-| `0` | Other platform components, such as monitoring. |
+| `-1` | Platform prerequisites that provide CRDs or admission others depend on: Sealed Secrets, Traefik, cert-manager. |
+| `0` | Other platform components: CloudNativePG with the Barman Cloud Plugin (needs cert-manager), later monitoring. |
 | `1` | Services under `apps/`. |
 
 - Inside one Application, waves order its resources. For example, a Namespace and its SealedSecrets can go in a lower wave than the Deployment that reads them.
@@ -319,7 +323,7 @@ Decided exposure scope:
 | --- | --- | --- |
 | Personal website (`web`) | Public | `wowkfccc.link` through a Cloudflare Tunnel (decided 2026-12-01). `cloudflared` runs in K3s with a remotely managed tunnel; its token is the SealedSecret `cloudflared-tunnel`. The tunnel's public hostnames are set in the Cloudflare dashboard and point at `http://traefik.traefik.svc.cluster.local:80`; TLS ends at Cloudflare. No router port is opened |
 | Status page (`status`) | Public, plus an operators-only host | `status.wowkfccc.link` (public) and `ops.wowkfccc.link` (internal dashboard) through the same Cloudflare Tunnel (decided 2026-12-03). The ops hostname sits behind a Cloudflare Access application and is never cached; `internal-api` also verifies the Access JWT on every request. See [apps/status/README.md](apps/status/README.md) |
-| Weekscope (`weekscope`) | Public | `scope.wowkfccc.link` through the same Cloudflare Tunnel (decided 2026-12-05). Sign-in and data are per-account inside the app; PostgreSQL is managed outside the cluster. See [apps/weekscope/README.md](apps/weekscope/README.md) |
+| Weekscope (`weekscope`) | Public | `scope.wowkfccc.link` through the same Cloudflare Tunnel (decided 2026-12-05). Sign-in and data are per-account inside the app; PostgreSQL runs in the cluster under CloudNativePG with backups in Cloudflare R2. See [apps/weekscope/README.md](apps/weekscope/README.md) |
 | MCP server (`mcp`) | Cluster-internal | No route. Its caller, the Discord bot, runs in K3s and uses the `mcp` Service. `scripts/validate.py` still rejects any route under `apps/mcp/`, because LAN-only enforcement is not chosen |
 | Argo CD UI, Grafana, Traefik dashboard | Operators only | No Ingress; use `kubectl port-forward` bound to localhost |
 

@@ -1,0 +1,15 @@
+# Values for upstream chart cloudnative-pg 0.29.2 (operator 1.30.2), pinned in
+# applications/platform-cloudnative-pg.yaml. Keys checked against
+# https://github.com/cloudnative-pg/charts/blob/cloudnative-pg-v0.29.2/charts/cloudnative-pg/values.yaml
+#
+# The operator watches every namespace. PostgreSQL clusters live with their service
+# (apps/<name>/cluster.yaml); backups go through the Barman Cloud Plugin
+# (platform/barman-cloud), not the native barmanObjectStore removed in 1.32.
+crds:
+  create: true
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

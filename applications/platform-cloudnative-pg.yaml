@@ -1,0 +1,55 @@
+# CloudNativePG operator and its Barman Cloud Plugin, which must share cnpg-system.
+# Wave 0: the plugin chart creates cert-manager Issuer/Certificates (cert-manager is wave -1).
+# CloudNativePG CRDs exceed the client-side apply annotation limit: ServerSideApply.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudnative-pg
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: cloudnative-pg
+    app.kubernetes.io/part-of: gitops-kubernetes-platform
+    app.kubernetes.io/managed-by: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: https://cloudnative-pg.github.io/charts
+      chart: cloudnative-pg
+      targetRevision: 0.29.2
+      helm:
+        releaseName: cnpg
+        valueFiles:
+          - $values/platform/cloudnative-pg/values.yaml
+    - repoURL: https://cloudnative-pg.github.io/charts
+      chart: plugin-barman-cloud
+      targetRevision: 0.9.0
+      helm:
+        releaseName: barman-cloud
+        valueFiles:
+          - $values/platform/cloudnative-pg/values-barman-cloud.yaml
+    - repoURL: https://github.com/Charlene-HSU/gitops-kubernetes-platform.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://github.com/Charlene-HSU/gitops-kubernetes-platform.git
+      targetRevision: main
+      path: platform/cloudnative-pg/extra
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

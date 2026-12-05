@@ -262,8 +262,10 @@ class SyncOrdering(unittest.TestCase):
                 self.assertIn(wave(app), expected)
 
     def test_crd_providers_precede_crd_consumers(self):
-        """Apps using SealedSecret/IngressRoute must be in a later wave than providers."""
-        providers = {'bitnami.com': 'sealed-secrets', 'traefik.io': 'traefik'}
+        """Apps using another Application's CRDs must be in a later wave than their provider."""
+        providers = {'bitnami.com': 'sealed-secrets', 'traefik.io': 'traefik',
+                     'cert-manager.io': 'cert-manager', 'postgresql.cnpg.io': 'cloudnative-pg',
+                     'barmancloud.cnpg.io': 'cloudnative-pg'}
         apps = {doc['metadata']['name']: doc for _, doc in simulate_root_source()}
         for name, app in apps.items():
             for doc in manifests_of(app):
