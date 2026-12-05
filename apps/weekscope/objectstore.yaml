@@ -13,7 +13,7 @@ spec:
   retentionPolicy: 30d
   configuration:
     destinationPath: s3://weekscope-pg-backups/
-    endpointURL: https://REPLACE_WITH_R2_ACCOUNT_ID.r2.cloudflarestorage.com
+    endpointURL: https://26e3dcad2a202ed1acc7b40eaad90a9b.r2.cloudflarestorage.com
     s3Credentials:
       accessKeyId:
         name: weekscope-r2
