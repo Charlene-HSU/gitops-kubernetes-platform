@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: weekscope
-          image: ghcr.io/charlene-hsu/weekscope:sha-ba16484d04b86aafb8f71008a64dc73ec27f27ce
+          image: ghcr.io/charlene-hsu/weekscope:sha-15ca4b122e53430762257473f568b6378b42db0f
           envFrom:
             - configMapRef:
                 name: weekscope-config

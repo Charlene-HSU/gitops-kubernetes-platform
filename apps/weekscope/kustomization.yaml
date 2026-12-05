@@ -47,5 +47,5 @@ labels:
 # Pin the multi-architecture index published by Weekscope CI (see README.md).
 images:
   - name: ghcr.io/charlene-hsu/weekscope
-    newTag: sha-ba16484d04b86aafb8f71008a64dc73ec27f27ce
-    digest: sha256:REPLACE_WITH_PUBLISHED_INDEX_DIGEST
+    newTag: sha-15ca4b122e53430762257473f568b6378b42db0f
+    digest: sha256:e9bc6f74ee8fff7b1cb24c9bf77cb4c146d94380e30dbf1f823047391dc500ce
