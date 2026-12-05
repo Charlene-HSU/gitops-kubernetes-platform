@@ -1,0 +1,40 @@
+# PostgreSQL for Weekscope, run by CloudNativePG (platform/cloudnative-pg).
+# One instance on the node's local-path disk; durability comes from continuous WAL
+# archiving and daily base backups to Cloudflare R2 (objectstore.yaml), not from
+# the local volume. The operator creates Secret weekscope-db-app (key `uri`), which
+# the Deployment and migration Job read as DATABASE_URL.
+# Wave -1: Argo CD's built-in Cluster health check holds the migration Job until
+# PostgreSQL accepts connections.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: weekscope-db
+  labels:
+    app.kubernetes.io/name: weekscope-db
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
+  bootstrap:
+    initdb:
+      database: weekscope
+      owner: weekscope
+  storage:
+    storageClass: local-path
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  postgresql:
+    parameters:
+      shared_buffers: 64MB
+      max_connections: "50"
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: weekscope-r2

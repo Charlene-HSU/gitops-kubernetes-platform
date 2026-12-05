@@ -5,7 +5,7 @@ Reads values from hidden prompts, never from arguments, files or the environment
 and passes them to kubeseal on stdin. Only SealedSecret ciphertext is written,
 next to this script. Nothing secret is printed.
 
-    python3 apps/weekscope/seal-secrets.py db oauth token-keys
+    python3 apps/weekscope/seal-secrets.py r2 oauth token-keys
 
 Each argument seals one Secret; omit the ones you do not want to replace.
 For token-keys, leave the prompt empty to generate a new Fernet key. A generated
@@ -24,7 +24,7 @@ from pathlib import Path
 NAMESPACE = 'weekscope'
 HERE = Path(__file__).resolve().parent
 SECRETS = {
-    'db': ('weekscope-db', ['database-url']),
+    'r2': ('weekscope-r2', ['access-key-id', 'secret-access-key']),
     'oauth': ('weekscope-oauth', [
         'google-client-id', 'google-client-secret',
         'github-client-id', 'github-client-secret',
@@ -43,8 +43,6 @@ def ask(key: str) -> str:
         with os.fdopen(fd, 'w') as handle:
             handle.write(value + '\n')
         print(f'  generated; saved once to {KEY_FILE} (mode 0600). Back it up, then delete it.')
-    if key == 'database-url' and not value.startswith(('postgresql://', 'postgresql+psycopg://')):
-        sys.exit('database-url must start with postgresql:// or postgresql+psycopg://')
     if not value:
         sys.exit(f'{key} must not be empty')
     return value

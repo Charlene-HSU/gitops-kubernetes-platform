@@ -3,9 +3,12 @@ kind: Kustomization
 namespace: weekscope
 resources:
   - namespace.yaml
-  - sealedsecret-weekscope-db.yaml
+  - sealedsecret-weekscope-r2.yaml
   - sealedsecret-weekscope-oauth.yaml
   - sealedsecret-weekscope-token-keys.yaml
+  - objectstore.yaml
+  - cluster.yaml
+  - scheduledbackup.yaml
   - job-migrate.yaml
   - deployment.yaml
   - service.yaml

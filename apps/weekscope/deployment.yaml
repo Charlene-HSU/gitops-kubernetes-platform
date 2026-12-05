@@ -38,8 +38,8 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: weekscope-db
-                  key: database-url
+                  name: weekscope-db-app
+                  key: uri
             - name: GOOGLE_CLIENT_ID
               valueFrom:
                 secretKeyRef:

@@ -1,0 +1,27 @@
+# Off-host backup target: a private Cloudflare R2 bucket reached through its S3 API.
+# The R2 API token (Object Read & Write, this bucket only) is SealedSecret weekscope-r2.
+# Keep 30 days of base backups and the WAL needed to recover any point inside them.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: weekscope-r2
+  labels:
+    app.kubernetes.io/name: weekscope-r2
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://weekscope-pg-backups/
+    endpointURL: https://REPLACE_WITH_R2_ACCOUNT_ID.r2.cloudflarestorage.com
+    s3Credentials:
+      accessKeyId:
+        name: weekscope-r2
+        key: access-key-id
+      secretAccessKey:
+        name: weekscope-r2
+        key: secret-access-key
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
