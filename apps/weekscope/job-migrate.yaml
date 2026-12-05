@@ -1,0 +1,60 @@
+# Alembic migration. An Argo CD Sync hook in wave 0: it runs after the namespace and
+# SealedSecrets (wave -1) and must succeed before the Deployment (wave 1) rolls out.
+# BeforeHookCreation replaces the previous run, so the immutable Job spec can follow
+# a new image. `alembic upgrade head` is idempotent, so self-heal syncs may rerun it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: weekscope-migrate
+  labels:
+    app.kubernetes.io/name: weekscope-migrate
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: weekscope-migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ghcr.io/charlene-hsu/weekscope:sha-ba16484d04b86aafb8f71008a64dc73ec27f27ce
+          command: [alembic, upgrade, head]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: weekscope-db
+                  key: database-url
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

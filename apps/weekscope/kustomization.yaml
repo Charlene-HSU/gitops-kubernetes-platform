@@ -1,0 +1,48 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: weekscope
+resources:
+  - namespace.yaml
+  - sealedsecret-weekscope-db.yaml
+  - sealedsecret-weekscope-oauth.yaml
+  - sealedsecret-weekscope-token-keys.yaml
+  - job-migrate.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+components:
+  - ../../components/hostnames
+configMapGenerator:
+  # PUBLIC_ORIGIN host comes from hostnames.yaml key weekscope (replacement below).
+  # The app builds OAuth redirect URIs and cookie security from it.
+  - name: weekscope-config
+    literals:
+      - PUBLIC_ORIGIN=https://hostname.set-by-components-hostnames.invalid
+replacements:
+  - source:
+      kind: ConfigMap
+      name: hostnames
+      fieldPath: data.weekscope
+    targets:
+      - select:
+          kind: ConfigMap
+          name: weekscope-config
+        fieldPaths:
+          - data.PUBLIC_ORIGIN
+        options:
+          delimiter: //
+          index: 1
+generatorOptions:
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: gitops-kubernetes-platform
+      app.kubernetes.io/managed-by: argocd
+    includeSelectors: false
+    includeTemplates: true
+# Pin the multi-architecture index published by Weekscope CI (see README.md).
+images:
+  - name: ghcr.io/charlene-hsu/weekscope
+    newTag: sha-ba16484d04b86aafb8f71008a64dc73ec27f27ce
+    digest: sha256:REPLACE_WITH_PUBLISHED_INDEX_DIGEST

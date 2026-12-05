@@ -1,0 +1,21 @@
+# Weekscope site and same-origin /api. The host is filled from components/hostnames
+# (key weekscope). TLS ends at Cloudflare; the tunnel reaches Traefik over plain HTTP.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: weekscope
+  labels:
+    app.kubernetes.io/name: weekscope
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: hostname.set-by-components-hostnames.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: weekscope
+                port:
+                  name: http

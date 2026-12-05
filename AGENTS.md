@@ -4,7 +4,7 @@ Guidance for developers and AI coding agents working in this repository. This pr
 
 > Status: the project is in its initial phase. The layout and procedures below describe the target architecture. Add files and operational steps as each milestone lands.
 
-The platform layer is defined in Git: the Argo CD bootstrap source (`bootstrap/argocd/`), the root Application (`bootstrap/root-app.yaml`), and child Applications for Traefik and Sealed Secrets (`applications/`). Services registered under `apps/`: `web` (the personal website), `status` (the cluster status page and internal dashboard) and `cloudflared` (the Cloudflare Tunnel connector that publishes them). Files ending in `.example` are non-deployable templates and must never be included in an Application source. See [bootstrap/README.md](bootstrap/README.md) for the version inventory and [docs/README.md](docs/README.md) for runbooks.
+The platform layer is defined in Git: the Argo CD bootstrap source (`bootstrap/argocd/`), the root Application (`bootstrap/root-app.yaml`), and child Applications for Traefik and Sealed Secrets (`applications/`). Services registered under `apps/`: `web` (the personal website), `status` (the cluster status page and internal dashboard), `weekscope` (the weekly planner, prepared and awaiting secrets and image digest) and `cloudflared` (the Cloudflare Tunnel connector that publishes them). Files ending in `.example` are non-deployable templates and must never be included in an Application source. See [bootstrap/README.md](bootstrap/README.md) for the version inventory and [docs/README.md](docs/README.md) for runbooks.
 
 ## Agent rules
 
@@ -319,6 +319,7 @@ Decided exposure scope:
 | --- | --- | --- |
 | Personal website (`web`) | Public | `wowkfccc.link` through a Cloudflare Tunnel (decided 2026-12-01). `cloudflared` runs in K3s with a remotely managed tunnel; its token is the SealedSecret `cloudflared-tunnel`. The tunnel's public hostnames are set in the Cloudflare dashboard and point at `http://traefik.traefik.svc.cluster.local:80`; TLS ends at Cloudflare. No router port is opened |
 | Status page (`status`) | Public, plus an operators-only host | `status.wowkfccc.link` (public) and `ops.wowkfccc.link` (internal dashboard) through the same Cloudflare Tunnel (decided 2026-12-03). The ops hostname sits behind a Cloudflare Access application and is never cached; `internal-api` also verifies the Access JWT on every request. See [apps/status/README.md](apps/status/README.md) |
+| Weekscope (`weekscope`) | Public | `scope.wowkfccc.link` through the same Cloudflare Tunnel (decided 2026-12-05). Sign-in and data are per-account inside the app; PostgreSQL is managed outside the cluster. See [apps/weekscope/README.md](apps/weekscope/README.md) |
 | MCP server (`mcp`) | Cluster-internal | No route. Its caller, the Discord bot, runs in K3s and uses the `mcp` Service. `scripts/validate.py` still rejects any route under `apps/mcp/`, because LAN-only enforcement is not chosen |
 | Argo CD UI, Grafana, Traefik dashboard | Operators only | No Ingress; use `kubectl port-forward` bound to localhost |
 
