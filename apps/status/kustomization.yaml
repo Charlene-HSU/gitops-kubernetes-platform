@@ -37,15 +37,15 @@ labels:
 # Status-Web CI rewrites these entries with `kustomize edit set image` (tag and digest)
 # after each release on its main branch.
 images:
-- digest: sha256:f4786decea548ed17f3aa7c83c5e5d3b7386f2948fe3c515a8bbb3f6e5c7214e
+- digest: sha256:a67a20a96718192d516d6a367e63422de69ee8bcac36af83d75350d4a00ad3f3
   name: ghcr.io/charlene-hsu/status-backend
   newName: ghcr.io/charlene-hsu/status-backend
-  newTag: 56951de0684f68f6bf449b28bb6be68cf68a1b49
-- digest: sha256:958adb07b89f340dad59607684bee646b982590c87b66992dc11a84b9b4e83cc
+  newTag: d7ec6454cf969b29f2deac5399f69237de7d80c3
+- digest: sha256:134fdf0df15ddfb005161b8e2ab92134fde419435ca5f4879b7c9461263fa97a
   name: ghcr.io/charlene-hsu/status-internal
   newName: ghcr.io/charlene-hsu/status-internal
-  newTag: 56951de0684f68f6bf449b28bb6be68cf68a1b49
-- digest: sha256:58d1e709f0eb4f94a67a60f8a3be66ae15cf4d7a51961c7fa902d8061ad897ae
+  newTag: d7ec6454cf969b29f2deac5399f69237de7d80c3
+- digest: sha256:8962f8fdd789acc53900ce3f1f09eed966973170f2b1347262d48ca68d3c89b2
   name: ghcr.io/charlene-hsu/status-public
   newName: ghcr.io/charlene-hsu/status-public
-  newTag: 56951de0684f68f6bf449b28bb6be68cf68a1b49
+  newTag: d7ec6454cf969b29f2deac5399f69237de7d80c3
