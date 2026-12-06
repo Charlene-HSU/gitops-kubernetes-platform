@@ -8,6 +8,7 @@ services:
     group: web
     name: {en: Website, zh-TW: 個人網站}
     public: true
+    url: https://wowkfccc.link
     workloads:
       - {kind: Deployment, namespace: web, name: web}
     checks:

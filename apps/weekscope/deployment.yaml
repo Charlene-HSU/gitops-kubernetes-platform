@@ -7,8 +7,14 @@ metadata:
   name: weekscope
   labels:
     app.kubernetes.io/name: weekscope
+    # Lists Weekscope on status.wowkfccc.link (Status-Web service discovery).
+    status.wowkfccc.link/enabled: "true"
   annotations:
     argocd.argoproj.io/sync-wave: "1"
+    status.wowkfccc.link/name: Weekscope
+    status.wowkfccc.link/group: web
+    status.wowkfccc.link/url: https://scope.wowkfccc.link
+    status.wowkfccc.link/check: http://weekscope.weekscope.svc.cluster.local/health/ready
 spec:
   replicas: 1
   revisionHistoryLimit: 3
