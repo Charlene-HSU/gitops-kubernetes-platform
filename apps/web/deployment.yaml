@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/charlene-hsu/portfolio:02725d5@sha256:2bdd61c58e95ca885f192d713336e5d3f37bdb772d104cc1c20b39f1a8ce6a41
+          image: ghcr.io/charlene-hsu/portfolio:52d069c@sha256:bc515a95d13334ec00aad1b3fc27e28fcbcdfcccfc21b41e539f41618730bb22
           ports:
             - name: http
               containerPort: 8080
