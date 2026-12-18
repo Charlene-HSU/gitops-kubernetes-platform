@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: simweb
+spec:
+  # SQLite on a ReadWriteOnce volume: exactly one pod, never two at once.
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: simweb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: simweb
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: simweb
+          # <short-sha> tag pushed by the simweb repo workflow; pin the digest by hand after the first deploy.
+          image: ghcr.io/charlene-hsu/simweb:d083f60
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: SIMWEB_DATA
+              value: /data
+            - name: SIMWEB_STATIC
+              value: /app/static
+            - name: SIMWEB_SECURE_COOKIE
+              value: "1"
+            # All public traffic arrives through the Cloudflare Tunnel, so CF-Connecting-IP is the client.
+            - name: SIMWEB_TRUST_CF
+              value: "1"
+          envFrom:
+            - secretRef:
+                name: simweb-secrets
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 192Mi
+          startupProbe:
+            httpGet:
+              path: /api/me
+              port: http
+            periodSeconds: 3
+            failureThreshold: 20
+          readinessProbe:
+            httpGet:
+              path: /api/me
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/me
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: simweb-data
+        - name: tmp
+          emptyDir:
+            # uploads are streamed through a temp file in /data, not /tmp
+            sizeLimit: 64Mi

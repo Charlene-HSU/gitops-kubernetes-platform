@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: simweb
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: simweb
+    app.kubernetes.io/part-of: gitops-kubernetes-platform
+    app.kubernetes.io/managed-by: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Charlene-HSU/gitops-kubernetes-platform.git
+    targetRevision: main
+    path: apps/simweb
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: simweb
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false

@@ -17,5 +17,7 @@ data:
   status-ops: ops.wowkfccc.link
   # Weekscope weekly planner, published through the Cloudflare Tunnel (2026-12-05).
   weekscope: scope.wowkfccc.link
+  # Kibo-RPC team test bench (simweb), published through the Cloudflare Tunnel (2026-12-19).
+  simweb: sim.wowkfccc.link
   # LAN-only MCP server. Domain and LAN-only enforcement not chosen yet.
   mcp: mcp.lan.example.invalid

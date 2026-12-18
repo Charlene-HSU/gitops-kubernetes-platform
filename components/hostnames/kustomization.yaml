@@ -60,3 +60,13 @@ replacements:
           name: weekscope
         fieldPaths:
           - spec.rules.0.host
+  - source:
+      kind: ConfigMap
+      name: hostnames
+      fieldPath: data.simweb
+    targets:
+      - select:
+          kind: Ingress
+          name: simweb
+        fieldPaths:
+          - spec.rules.0.host
