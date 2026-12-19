@@ -28,7 +28,7 @@ spec:
       containers:
         - name: simweb
           # <short-sha> tag pushed by the simweb repo workflow; pin the digest by hand after the first deploy.
-          image: ghcr.io/charlene-hsu/simweb:eaf8801
+          image: ghcr.io/charlene-hsu/simweb:5cc4be7
           ports:
             - name: http
               containerPort: 8000
