@@ -4,6 +4,7 @@ namespace: simweb
 resources:
   - namespace.yaml
   - sealedsecret-simweb.yaml
+  - sealedsecret-simweb-agent.yaml
   - pvc.yaml
   - deployment.yaml
   - service.yaml

@@ -28,7 +28,7 @@ spec:
       containers:
         - name: simweb
           # <short-sha> tag pushed by the simweb repo workflow; pin the digest by hand after the first deploy.
-          image: ghcr.io/charlene-hsu/simweb:5db6e2c
+          image: ghcr.io/charlene-hsu/simweb:34426a3
           ports:
             - name: http
               containerPort: 8000
@@ -45,6 +45,10 @@ spec:
           envFrom:
             - secretRef:
                 name: simweb-secrets
+            # SIMWEB_AGENT_TOKEN for the local Claude Code port (simweb/agent/proxy.py); optional
+            - secretRef:
+                name: simweb-agent
+                optional: true
           resources:
             requests:
               cpu: 20m
