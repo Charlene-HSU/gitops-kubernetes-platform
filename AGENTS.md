@@ -24,6 +24,7 @@ These rules apply to every task. When a rule conflicts with a task request, stop
 - Do not commit or push unless asked. Before pushing, run the rendering checks for every changed path and report the results.
 - Keep each commit scoped to one service or platform component so that a single `git revert` rolls back one change cleanly.
 - Use [Conventional Commits](https://www.conventionalcommits.org/) with the component as the scope: `<type>(<scope>): <summary>`. Common types are `feat`, `fix`, `chore`, `docs`, and `refactor`. Examples: `feat(whoami): add ingress route`, `chore(sealed-secrets): bump chart to 2.16.1`, `docs(agents): record ingress decision`.
+- `stocks` deploys itself: after its tests pass on `main`, the stocks repository's GitHub Actions runs `deploy/apply_to_gitops.py`, requires `scripts/validate.py` to pass and `tests/` to show no new failures, then pushes one `chore(stocks): deploy <sha>` commit as `github-actions[bot]` with a fine-grained token limited to this repository (decided 2026-12-25). Pull before committing here. Change `apps/stocks/` in the stocks repository's `deploy/gitops/`, or the next deploy overwrites it; only its SealedSecrets are edited here.
 - Never rewrite published history on `main` (no force push). Roll back with `git revert`.
 
 ## Stack

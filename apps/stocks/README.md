@@ -1,14 +1,17 @@
 # stocks — personal stock dashboard deployment contract
 
-Status: **prepared**, not yet synced. Public at <https://stock.wowkfccc.link>
-through the Cloudflare Tunnel in [apps/cloudflared](../cloudflared/README.md) once
-the launch checklist below is complete. Only accounts on an allowlist can sign in.
-The name `stocks` is reused for namespace, main Deployment, Service, Ingress and the
-`stocks` key in [components/hostnames](../../components/hostnames/README.md).
+Status: **live** since 2026-12-25 at <https://stock.wowkfccc.link> through the
+Cloudflare Tunnel in [apps/cloudflared](../cloudflared/README.md). Only accounts on
+an allowlist can sign in. The name `stocks` is reused for namespace, main Deployment,
+Service, Ingress and the `stocks` key in
+[components/hostnames](../../components/hostnames/README.md).
 
 These files are generated from `deploy/gitops/` in the source project by
-`deploy/apply_to_gitops.py`. Change them there and apply again; only the
-SealedSecrets are created here.
+`deploy/apply_to_gitops.py`; only the SealedSecrets are created here. After the
+source project's tests pass on its `main`, its CI applies them, requires
+`scripts/validate.py` to pass and `tests/` to show no new failures, and pushes one
+`chore(stocks): deploy <sha>` commit as `github-actions[bot]`. Change these files in
+the source project: an edit made here is overwritten by the next deploy.
 
 ## Runtime contract
 
@@ -71,8 +74,9 @@ Strict-scope SealedSecrets in namespace `stocks`. Seal them with
 
 The app checks the allowlist on every request and refuses to start when it or a
 sign-in setting is missing. Environment variables are read at start, so after
-resealing `stocks-oauth` or `stocks-access` raise `secrets-revision` in `deployment.yaml`
-to restart the Pod. The CronJobs read theirs on every run.
+resealing `stocks-oauth` or `stocks-access` raise `secrets-revision` in the source
+project's `deploy/gitops/apps/stocks/deployment.yaml` and push it, so the next deploy
+restarts the Pod. The CronJobs read theirs on every run.
 
 ## Launch checklist
 
