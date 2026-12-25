@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: updater
-          image: ghcr.io/charlene-hsu/stocks:sha-9782a730fbf271442a46faeeb77942aa29218d2a
+          image: ghcr.io/charlene-hsu/stocks:sha-00e23c8ae7a90cc38fee34137e565fbf4e0ee1a4
           command: ["python", "-m", "app.updater"]
           # Idle use is small; the weekly backtest holds ten years of prices in memory
           # (peak about 320 MB with both markets).
