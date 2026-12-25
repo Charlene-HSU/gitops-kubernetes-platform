@@ -1,0 +1,17 @@
+# One small file: the result of the last sell-alert check and the reasons already sent, so
+# the same alert is not repeated every day. Written by stocks-notify; mounted read-only by
+# the web Pod. Separate from stocks-queue because the updater must not learn the holdings.
+# Disposable: when it is lost, the next check sends every reason that still applies again.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stocks-notify
+  labels:
+    app.kubernetes.io/name: stocks-notify
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Mi

@@ -1,0 +1,59 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: stocks
+resources:
+  - namespace.yaml
+  - sealedsecret-stocks-oauth.yaml
+  - sealedsecret-stocks-access.yaml
+  - sealedsecret-stocks-r2.yaml
+  - sealedsecret-stocks-discord.yaml
+  - persistentvolumeclaim-market.yaml
+  - persistentvolumeclaim-user.yaml
+  - persistentvolumeclaim-queue.yaml
+  - persistentvolumeclaim-notify.yaml
+  - deployment.yaml
+  - deployment-updater.yaml
+  - cronjob-backup.yaml
+  - cronjob-notify.yaml
+  - service.yaml
+  - ingress.yaml
+components:
+  - ../../components/hostnames
+configMapGenerator:
+  # PUBLIC_ORIGIN host comes from hostnames.yaml key stocks (replacement below).
+  # The app builds OAuth redirect URIs, cookie flags and the accepted Host from it.
+  - name: stocks-config
+    literals:
+      - PUBLIC_ORIGIN=https://hostname.set-by-components-hostnames.invalid
+  - name: stocks-backup
+    literals:
+      - R2_ENDPOINT=https://26e3dcad2a202ed1acc7b40eaad90a9b.r2.cloudflarestorage.com
+      - R2_BUCKET=stocks-backups
+replacements:
+  - source:
+      kind: ConfigMap
+      name: hostnames
+      fieldPath: data.stocks
+    targets:
+      - select:
+          kind: ConfigMap
+          name: stocks-config
+        fieldPaths:
+          - data.PUBLIC_ORIGIN
+        options:
+          delimiter: //
+          index: 1
+generatorOptions:
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: gitops-kubernetes-platform
+      app.kubernetes.io/managed-by: argocd
+    includeSelectors: false
+    includeTemplates: true
+# Written by deploy/apply_to_gitops.py in the source project (see README.md).
+images:
+  - name: ghcr.io/charlene-hsu/stocks
+    newTag: sha-9782a730fbf271442a46faeeb77942aa29218d2a
+    digest: sha256:9347f0463f84e388ef1790b412167e2d64d7b80c450a7b2b573357e395706c49

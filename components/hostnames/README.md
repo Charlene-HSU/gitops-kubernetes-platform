@@ -9,6 +9,7 @@ write a real hostname in their own `ingress.yaml`.
 | `status` | public status page (`apps/status/`) | public; Cloudflare Tunnel |
 | `status-ops` | internal status dashboard (`apps/status/`) | Cloudflare Access in front; Cloudflare Tunnel |
 | `weekscope` | Weekscope planner (`apps/weekscope/`) | public; Cloudflare Tunnel |
+| `stocks` | personal stock dashboard (`apps/stocks/`) | public, allowlisted sign-in; Cloudflare Tunnel |
 | `mcp` | MCP server (`apps/mcp/`) | LAN only; enforcement pending |
 
 A service owns the key equal to its name and any `<name>-<suffix>` keys, so one

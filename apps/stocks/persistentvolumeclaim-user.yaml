@@ -1,0 +1,16 @@
+# Holdings, watchlist and sign-in sessions (user.db) plus 14 local daily backups.
+# Not reproducible: stocks-backup copies the holdings to Cloudflare R2 every day.
+# ReadWriteOnce is enough on the single node: every Pod that mounts it runs there.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stocks-user
+  labels:
+    app.kubernetes.io/name: stocks-user
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 100Mi

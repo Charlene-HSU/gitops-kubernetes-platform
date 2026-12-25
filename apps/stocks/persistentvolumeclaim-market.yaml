@@ -1,0 +1,16 @@
+# Downloaded market data and the generated site.db. Disposable: the updater downloads
+# everything again when it is lost (about two hours before the site has data).
+# Written by stocks-updater; mounted read-only by the web Pod.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stocks-market
+  labels:
+    app.kubernetes.io/name: stocks-market
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi

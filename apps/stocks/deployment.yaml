@@ -1,0 +1,131 @@
+# Web: sign-in, API and the static site on one port. Reads site.db, owns user.db.
+# One replica replaced with Recreate, so two Pods never write the SQLite file at once.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stocks
+  labels:
+    app.kubernetes.io/name: stocks
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: stocks
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: stocks
+      annotations:
+        # Secrets are read at start. After resealing, raise this number to restart the Pod.
+        secrets-revision: "1"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/charlene-hsu/stocks:sha-9782a730fbf271442a46faeeb77942aa29218d2a
+          command: ["python", "-m", "app.web"]
+          envFrom:
+            - configMapRef:
+                name: stocks-config
+          env:
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: stocks-oauth
+                  key: google-client-id
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: stocks-oauth
+                  key: google-client-secret
+            - name: GITHUB_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: stocks-oauth
+                  key: github-client-id
+            - name: GITHUB_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: stocks-oauth
+                  key: github-client-secret
+            - name: ALLOWED_GOOGLE_EMAILS
+              valueFrom:
+                secretKeyRef:
+                  name: stocks-access
+                  key: allowed-google-emails
+            - name: ALLOWED_GITHUB_USERS
+              valueFrom:
+                secretKeyRef:
+                  name: stocks-access
+                  key: allowed-github-users
+          ports:
+            - name: http
+              containerPort: 8000
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              cpu: "1"
+              memory: 384Mi
+          # Readiness needs user.db; liveness only checks the process. Market data is not
+          # part of either: the site shows progress or the previous result without it.
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: market
+              mountPath: /data/market
+              readOnly: true
+            - name: user
+              mountPath: /data/user
+            - name: queue
+              mountPath: /data/queue
+            - name: notify
+              mountPath: /data/notify
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: market
+          persistentVolumeClaim:
+            claimName: stocks-market
+        - name: user
+          persistentVolumeClaim:
+            claimName: stocks-user
+        - name: queue
+          persistentVolumeClaim:
+            claimName: stocks-queue
+        - name: notify
+          persistentVolumeClaim:
+            claimName: stocks-notify
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

@@ -1,0 +1,21 @@
+# The host is filled from components/hostnames (key stocks). TLS ends at Cloudflare;
+# the tunnel reaches Traefik over plain HTTP. Sign-in is enforced by the app itself.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: stocks
+  labels:
+    app.kubernetes.io/name: stocks
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: hostname.set-by-components-hostnames.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: stocks
+                port:
+                  name: http

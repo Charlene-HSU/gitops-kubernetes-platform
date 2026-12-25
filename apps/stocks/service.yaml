@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: stocks
+  labels:
+    app.kubernetes.io/name: stocks
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: stocks
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

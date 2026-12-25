@@ -1,0 +1,15 @@
+# One small file: the symbols the web app asks the updater to download. It is the only
+# thing that flows from the web Pod to the updater, so neither can read the other's data.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stocks-queue
+  labels:
+    app.kubernetes.io/name: stocks-queue
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Mi

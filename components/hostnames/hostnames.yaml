@@ -21,3 +21,5 @@ data:
   simweb: sim.wowkfccc.link
   # LAN-only MCP server. Domain and LAN-only enforcement not chosen yet.
   mcp: mcp.lan.example.invalid
+  # Personal stock dashboard, published through the Cloudflare Tunnel; allowlisted sign-in.
+  stocks: stock.wowkfccc.link

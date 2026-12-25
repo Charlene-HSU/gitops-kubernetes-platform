@@ -70,3 +70,13 @@ replacements:
           name: simweb
         fieldPaths:
           - spec.rules.0.host
+  - source:
+      kind: ConfigMap
+      name: hostnames
+      fieldPath: data.stocks
+    targets:
+      - select:
+          kind: Ingress
+          name: stocks
+        fieldPaths:
+          - spec.rules.0.host
