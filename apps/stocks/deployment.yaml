@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/charlene-hsu/stocks:sha-00e23c8ae7a90cc38fee34137e565fbf4e0ee1a4
+          image: ghcr.io/charlene-hsu/stocks:sha-905823eb95075e1071d0b6a218966a6e4227cda5
           command: ["python", "-m", "app.web"]
           envFrom:
             - configMapRef:
