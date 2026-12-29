@@ -55,5 +55,5 @@ labels:
 # Written by deploy/apply_to_gitops.py in the source project (see README.md).
 images:
   - name: ghcr.io/charlene-hsu/stocks
-    newTag: sha-905823eb95075e1071d0b6a218966a6e4227cda5
-    digest: sha256:77c5245a73a1b929e126984b434025b615dfe8446e5acea9aa9263326455154d
+    newTag: sha-abc5c12fe2ac87c74ccaf5b247caf110bd151325
+    digest: sha256:0efa382f360798458d9b88826ed92c6d6b4921930bbd1c4ea8dd442daa477554
