@@ -41,7 +41,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: notify
-              image: ghcr.io/charlene-hsu/stocks:sha-e50e68e0064ff63a9d028759ba19db60c2bb6faf
+              image: ghcr.io/charlene-hsu/stocks:sha-2603216d13db09c92429a705ff6b078c56be8fd3
               command: ["python", "-m", "app.notify"]
               envFrom:
                 - configMapRef:
